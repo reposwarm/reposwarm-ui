@@ -6,15 +6,18 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -36,7 +39,7 @@ jobs:
     outputs:
       code: ${{ steps.filter.outputs.code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
 
@@ -49,37 +52,87 @@ jobs:
           CODE_CHANGED="false"
           while IFS= read -r file; do
             case "$file" in
-              *.md|LICENSE|.gitignore|docs/*) ;;
+              # Files that never reach the image. Keep .npmrc and .dockerignore out of this list: they change the build.
+              *.md|LICENSE|.gitignore|docs/*|.pre-commit-config.yaml|.gitallowed|.env.example|CODEOWNERS|.github/dependabot.yml) ;;
               *) CODE_CHANGED="true"; break ;;
             esac
           done <<< "$FILES"
           echo "code=$CODE_CHANGED" >> "$GITHUB_OUTPUT"
 
+  # Pull requests: build the image only (no registry login, no push).
+  # Pushes to main with code changes: build and push to GHCR.
   docker:
     needs: [test, changes]
     runs-on: ubuntu-latest
-    if: needs.changes.outputs.code == 'true'
+    if: >-
+      always() && needs.test.result == 'success' &&
+      (github.event_name == 'pull_request' || needs.changes.outputs.code == 'true')
     permissions:
       contents: read
       packages: write
+    env:
+      PUSH: ${{ github.event_name == 'push' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: github.event_name == 'push'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/build-push-action@v6
-        with:
+      # The base image comes from public.ecr.aws without login, which can answer
+      # 429 Too Many Requests. Retry the build (which pulls it) twice with a pause.
+      # shortcut: this lowers the chance of a red run, it cannot remove it; an
+      # authenticated pull (ECR Public login or a mirror) would.
+      - name: Build (attempt 1)
+        id: build1
+        continue-on-error: true
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with: &build
           context: .
-          push: true
+          push: ${{ env.PUSH == 'true' }}
           platforms: linux/amd64,linux/arm64
           tags: |
             ghcr.io/reposwarm/ui:latest
             ghcr.io/reposwarm/ui:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Wait before retry
+        if: steps.build1.outcome == 'failure'
+        run: sleep 60
+
+      - name: Build (attempt 2)
+        id: build2
+        if: steps.build1.outcome == 'failure'
+        continue-on-error: true
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with: *build
+
+      - name: Wait before retry
+        if: steps.build2.outcome == 'failure'
+        run: sleep 120
+
+      - name: Build (attempt 3)
+        if: steps.build2.outcome == 'failure'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with: *build
+
+  # Single required check. Test jobs must succeed; only changes and docker may be
+  # skipped (changes skips on pull requests, docker skips on docs-only pushes).
+  ci:
+    name: CI
+    if: always()
+    needs: [test, changes, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gate
+        run: |
+          [ "${{ needs.test.result }}" = success ] || { echo "test: ${{ needs.test.result }}"; exit 1; }
+          if ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}; then
+            echo "a job failed or was cancelled"; exit 1
+          fi
