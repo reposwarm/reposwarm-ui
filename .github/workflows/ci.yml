@@ -72,6 +72,9 @@ jobs:
       packages: write
     env:
       PUSH: ${{ github.event_name == 'push' }}
+      # Pull requests build amd64 only and do not write the cache, to keep the run short.
+      PLATFORMS: ${{ github.event_name == 'push' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+      CACHE_TO: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -95,12 +98,12 @@ jobs:
         with: &build
           context: .
           push: ${{ env.PUSH == 'true' }}
-          platforms: linux/amd64,linux/arm64
+          platforms: ${{ env.PLATFORMS }}
           tags: |
             ghcr.io/reposwarm/ui:latest
             ghcr.io/reposwarm/ui:${{ github.sha }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ env.CACHE_TO }}
 
       - name: Wait before retry
         if: steps.build1.outcome == 'failure'
