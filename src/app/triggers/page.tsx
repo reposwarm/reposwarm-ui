@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useRepos, useDiscoverRepos } from '@/hooks/useRepos'
 import { useTriggerSingle, useTriggerDaily } from '@/hooks/useTrigger'
+import { useModelChoices } from '@/hooks/useModels'
 import { Play, Clock, Zap, ChevronDown, Radar, Search, Filter, X } from 'lucide-react'
 import { TriggerModal } from '@/components/TriggerModal'
 import toast from 'react-hot-toast'
@@ -13,7 +14,7 @@ export default function TriggersPage() {
   const [selectedRepo, setSelectedRepo] = useState('')
   const [selectedRepos, setSelectedRepos] = useState<string[]>([])
   const [customChunkSize, setCustomChunkSize] = useState('10')
-  const [customModel, setCustomModel] = useState('us.anthropic.claude-sonnet-4-6')
+  const [customModel, setCustomModel] = useState('')
   const [showDailyModal, setShowDailyModal] = useState(false)
   const [showCustom, setShowCustom] = useState(false)
   const [searchFilter, setSearchFilter] = useState('')
@@ -25,6 +26,9 @@ export default function TriggersPage() {
   const discover = useDiscoverRepos()
   const triggerSingle = useTriggerSingle()
   const triggerDaily = useTriggerDaily()
+  const modelChoices = useModelChoices()
+  // The user's pick while it is still offered, else the API's default.
+  const model = modelChoices.options.some(o => o.id === customModel) ? customModel : modelChoices.defaultId
 
   // Auto-discover on mount if no repos exist
   useEffect(() => {
@@ -66,7 +70,7 @@ export default function TriggersPage() {
 
     await triggerSingle.mutateAsync({
       repoName: selectedRepo,
-      model: customModel,
+      model,
       chunkSize: parseInt(customChunkSize)
     })
     setSelectedRepo('')
@@ -90,7 +94,7 @@ export default function TriggersPage() {
 
     await triggerDaily.mutateAsync({
       repos: selectedRepos,
-      model: customModel,
+      model,
       chunkSize: parseInt(customChunkSize)
     })
     setSelectedRepos([])
@@ -385,16 +389,16 @@ export default function TriggersPage() {
               <div>
                 <label className="block text-sm font-medium mb-1">Model</label>
                 <select
-                  value={customModel}
+                  value={model}
                   onChange={(e) => setCustomModel(e.target.value)}
+                  aria-label="Model"
                   className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="us.anthropic.claude-sonnet-4-6">Claude Sonnet 4.6 (default)</option>
-                  <option value="us.anthropic.claude-sonnet-4-20250514-v1:0">Claude Sonnet 4</option>
-                  <option value="us.anthropic.claude-opus-4-6-v1">Claude Opus 4.6</option>
-                  <option value="us.anthropic.claude-haiku-3-5-20241022-v1:0">Claude Haiku 3.5</option>
-                  <option value="amazon.nova-pro-v1:0">Amazon Nova Pro</option>
-                  <option value="amazon.nova-lite-v1:0">Amazon Nova Lite</option>
+                  {modelChoices.options.map(o => (
+                    <option key={o.id} value={o.id}>
+                      {o.alias} ({o.id}){o.id === modelChoices.defaultId ? ' (default)' : ''}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>

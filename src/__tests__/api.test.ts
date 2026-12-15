@@ -41,32 +41,5 @@ describe('API Routes', () => {
       expect(validPayload.repoName).toBeTruthy()
       expect(validPayload.model).toContain('anthropic')
     })
-
-    it('uses Sonnet 4.6 as default model', () => {
-      const defaultModel = 'us.anthropic.claude-sonnet-4-6'
-      expect(defaultModel).toBe('us.anthropic.claude-sonnet-4-6')
-    })
-  })
-})
-
-describe('Model IDs', () => {
-  const VALID_MODELS = [
-    'us.anthropic.claude-sonnet-4-6',
-    'us.anthropic.claude-sonnet-4-20250514-v1:0',
-    'us.anthropic.claude-opus-4-6-v1',
-    'us.anthropic.claude-haiku-3-5-20241022-v1:0',
-    'amazon.nova-pro-v1:0',
-    'amazon.nova-lite-v1:0',
-  ]
-
-  it('all models use Bedrock format (no Anthropic API IDs)', () => {
-    for (const model of VALID_MODELS) {
-      expect(model).not.toMatch(/^claude-\d/) // Not Anthropic API format
-      expect(model).toMatch(/^(us\.anthropic\.|amazon\.)/) // Bedrock format
-    }
-  })
-
-  it('default model is Sonnet 4.6', () => {
-    expect(VALID_MODELS[0]).toBe('us.anthropic.claude-sonnet-4-6')
   })
 })
