@@ -1,5 +1,5 @@
 # Build stage
-FROM public.ecr.aws/docker/library/node:24-alpine AS builder
+FROM public.ecr.aws/docker/library/node:26-alpine AS builder
 
 # Set working directory
 WORKDIR /app
@@ -17,7 +17,7 @@ COPY . .
 RUN npm run build
 
 # Production stage
-FROM public.ecr.aws/docker/library/node:24-alpine AS runner
+FROM public.ecr.aws/docker/library/node:26-alpine AS runner
 
 # Set working directory
 WORKDIR /app
