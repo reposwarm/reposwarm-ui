@@ -2,12 +2,53 @@ import { NextRequest, NextResponse } from 'next/server'
 
 const API_URL = process.env.REPOSWARM_API_URL || 'http://api:3000'
 
-async function proxyToApi(req: NextRequest, params: { path: string[] }) {
-  const path = params.path.join('/')
-  const search = req.nextUrl.search
-  const url = `${API_URL}/v1/${path}${search}`
+// Request headers the API may see. Everything else (Cookie, Host, hop-by-hop
+// headers such as Connection / Keep-Alive / TE / Upgrade, X-Forwarded-*) stays here.
+const REQUEST_HEADERS = ['accept', 'accept-language', 'authorization', 'content-type', 'user-agent']
+// Response headers the browser may see. Set-Cookie and hop-by-hop headers stay upstream.
+const RESPONSE_HEADERS = ['cache-control', 'content-disposition', 'content-type', 'retry-after']
 
-  const headers = new Headers(req.headers)
+// A segment arrives percent-decoded once by Next. Refuse anything that could
+// still move the path once it is joined or decoded again: '.', '..', '/', '\',
+// '%' (double encoding) and control characters.
+function isSafeSegment(segment: string): boolean {
+  return segment !== '' && segment !== '.' && segment !== '..' && !/[/\\%\u0000-\u001f\u007f]/.test(segment)
+}
+
+// A browser write from another site (CSRF) is refused. Tools that send no
+// Origin and no Sec-Fetch-Site (the CLI, curl) are not browsers and pass.
+function isCrossSiteWrite(req: NextRequest): boolean {
+  if (req.method === 'GET' || req.method === 'HEAD') return false
+  const site = req.headers.get('sec-fetch-site')
+  if (site && site !== 'same-origin' && site !== 'none') return true
+  const origin = req.headers.get('origin')
+  if (origin === null || site === 'same-origin') return false
+  // No Sec-Fetch-Site (older browser): Origin must name the host the browser used.
+  // shortcut: compares host only, not scheme; a proxy that rewrites Host must keep X-Forwarded-Host.
+  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').split(',')[0].trim().toLowerCase()
+  try {
+    return new URL(origin).host !== host
+  } catch {
+    return true // 'null' and other non-URL origins
+  }
+}
+
+async function proxyToApi(req: NextRequest, params: { path: string[] }) {
+  if (!params.path.every(isSafeSegment)) {
+    return NextResponse.json({ error: 'Invalid path' }, { status: 400 })
+  }
+  if (isCrossSiteWrite(req)) {
+    return NextResponse.json({ error: 'Cross-origin request refused' }, { status: 403 })
+  }
+
+  const path = params.path.map(encodeURIComponent).join('/')
+  const url = `${API_URL}/v1/${path}${req.nextUrl.search}`
+
+  const headers = new Headers()
+  for (const name of REQUEST_HEADERS) {
+    const value = req.headers.get(name)
+    if (value !== null) headers.set(name, value)
+  }
 
   // Inject auth if not already present
   if (!headers.has('authorization')) {
@@ -17,22 +58,20 @@ async function proxyToApi(req: NextRequest, params: { path: string[] }) {
     }
   }
 
-  // Remove host header (would be wrong for the API server)
-  headers.delete('host')
-
   const response = await fetch(url, {
     method: req.method,
     headers,
     body: req.method !== 'GET' && req.method !== 'HEAD' ? await req.text() : undefined,
+    redirect: 'manual', // never follow the API somewhere outside /v1
   })
 
   const data = await response.text()
-  return new NextResponse(data, {
-    status: response.status,
-    headers: {
-      'Content-Type': response.headers.get('Content-Type') || 'application/json',
-    },
-  })
+  const outHeaders = new Headers({ 'Content-Type': 'application/json' })
+  for (const name of RESPONSE_HEADERS) {
+    const value = response.headers.get(name)
+    if (value !== null) outHeaders.set(name, value)
+  }
+  return new NextResponse(data, { status: response.status, headers: outHeaders })
 }
 
 export async function GET(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
