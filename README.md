@@ -18,7 +18,7 @@ RepoSwarm UI is a Next.js dashboard for managing and monitoring the AI-powered m
 - **State Management**: React Query (TanStack Query)
 - **Charts**: Recharts
 - **Icons**: Lucide React
-- **Backend Integration**: Temporal HTTP API & AWS DynamoDB
+- **Backend Integration**: RepoSwarm API server, proxied under `/v1`
 
 ## Development
 
@@ -26,31 +26,18 @@ RepoSwarm UI is a Next.js dashboard for managing and monitoring the AI-powered m
 
 - Node.js 22+
 - npm or yarn
-- Access to Temporal server
-- AWS credentials configured
+- A running RepoSwarm API server
 
 ### Environment Variables
 
 Create a `.env.local` file with:
 
 ```bash
-TEMPORAL_SERVER_URL=http://temporal-alb-internal:8233
-TEMPORAL_NAMESPACE=default
-TEMPORAL_TASK_QUEUE=investigate-task-queue
-AWS_REGION=us-east-1
-DYNAMODB_CACHE_TABLE=reposwarm-cache
-CODECOMMIT_ENABLED=true
 REPOSWARM_API_URL=http://api:3000
 ```
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `TEMPORAL_SERVER_URL` | — | Temporal HTTP API endpoint |
-| `TEMPORAL_NAMESPACE` | `default` | Temporal namespace |
-| `TEMPORAL_TASK_QUEUE` | `investigate-task-queue` | Temporal task queue |
-| `AWS_REGION` | `us-east-1` | AWS region for DynamoDB |
-| `DYNAMODB_CACHE_TABLE` | `reposwarm-cache` | DynamoDB table for caching |
-| `CODECOMMIT_ENABLED` | `true` | Enable CodeCommit integration |
 | `REPOSWARM_API_URL` | `http://api:3000` | URL of the RepoSwarm API server. Used to proxy `/v1/*` requests from the UI to the API in Docker Compose setups. |
 
 ### Installation
@@ -97,34 +84,28 @@ docker build -t reposwarm-ui .
 
 ```bash
 docker run -p 3000:3000 \
-  -e TEMPORAL_SERVER_URL=http://temporal:8233 \
-  -e AWS_REGION=us-east-1 \
-  -e DYNAMODB_CACHE_TABLE=reposwarm-cache \
+  -e REPOSWARM_API_URL=http://api:3000 \
   ghcr.io/reposwarm/ui:latest
 ```
 
 Multi-arch images available: `linux/amd64` and `linux/arm64`.
 
-## API Routes
+## Server Routes
 
 | Route | Method | Description |
 |-------|--------|-------------|
-| `/api/workflows` | GET | List workflow executions |
-| `/api/workflows/[id]` | GET | Get workflow details |
-| `/api/workflows/[id]/terminate` | POST | Terminate workflow |
-| `/api/trigger/single` | POST | Trigger single repo investigation |
-| `/api/trigger/daily` | POST | Trigger daily investigation |
-| `/api/repos` | GET/POST | List/add repositories |
-| `/api/repos/[name]` | PATCH/DELETE | Update/delete repository |
-| `/api/health` | GET | Health check |
-| `/api/config` | GET | Get configuration |
+| `/v1/*` | all | Proxy to the RepoSwarm API server (`REPOSWARM_API_URL`). Every page reads and writes through it. |
+| `/api/health` | GET | Liveness only: always `{"status":"ok"}`. It checks no backend. For backend health use `/v1/health`. |
+
+The old `/api/*` routes (workflows, trigger, repos, wiki, config) were removed. They talked to Temporal and DynamoDB directly with no sign-in. Use the same paths under `/v1` on the API server instead.
 
 ## Project Structure
 
 ```
 src/
 ├── app/                  # Next.js app router pages
-│   ├── api/             # API routes
+│   ├── api/health/      # Liveness check
+│   ├── v1/[...path]/    # Proxy to the API server
 │   ├── workflows/       # Workflow pages
 │   ├── repos/           # Repository management
 │   ├── triggers/        # Manual triggers
@@ -133,8 +114,7 @@ src/
 │   ├── ui/             # Reusable UI components
 │   └── ...             # Feature components
 ├── lib/                # Utilities and clients
-│   ├── temporal.ts     # Temporal HTTP client
-│   ├── dynamodb.ts     # DynamoDB client
+│   ├── api.ts          # Fetch helpers for /v1
 │   └── types.ts        # TypeScript types
 └── hooks/              # Custom React hooks
 ```
@@ -143,10 +123,9 @@ src/
 
 The UI communicates with:
 
-1. **RepoSwarm API Server** (`/v1/*` proxied via Next.js rewrites) - for repository management, investigation triggers, and results. In Docker Compose setups, the UI proxies all `/v1/*` requests to the standalone API container (`REPOSWARM_API_URL`).
-2. **Temporal Server HTTP API** (port 8233) - for workflow management
-3. **AWS DynamoDB** - for repository configuration and caching
-4. **RepoSwarm Workers** - indirectly through Temporal workflows
+1. **RepoSwarm API Server** (`/v1/*`, proxied by `src/app/v1/[...path]/route.ts` to `REPOSWARM_API_URL`) - for repository management, workflows, investigation triggers, wiki and results.
+
+The UI does not talk to Temporal or DynamoDB itself; the API server does.
 
 ## License
 
