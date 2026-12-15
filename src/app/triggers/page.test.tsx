@@ -56,49 +56,69 @@ function optionIds(select: HTMLSelectElement) {
   return within(select).getAllByRole('option').map(o => (o as HTMLOptionElement).value)
 }
 
+// Start a run from the page and return the JSON body the browser sent.
+async function startRun(kind: 'single' | 'custom', pick?: string) {
+  const select = await openCustom()
+  await waitFor(() => expect(optionIds(select).length).toBeGreaterThan(2))
+  if (pick) fireEvent.change(select, { target: { value: pick } })
+  if (kind === 'single') {
+    const repoSelect = screen.getAllByRole('combobox').find(s => s !== select) as HTMLSelectElement
+    await waitFor(() => expect(optionIds(repoSelect)).toContain('repo-a'))
+    fireEvent.change(repoSelect, { target: { value: 'repo-a' } })
+    fireEvent.click(screen.getByText('Investigate Repository'))
+  } else {
+    fireEvent.click(await screen.findByText('repo-a'))
+    fireEvent.click(screen.getByText('Investigate 1 Repository(s)'))
+  }
+  const url = kind === 'single' ? '/v1/investigate/single' : '/v1/investigate/daily'
+  await waitFor(() => expect(mockFetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'POST' })))
+  return JSON.parse(mockFetch.mock.calls.find(c => c[0] === url)![1].body)
+}
+
 describe('Triggers page model choices', () => {
-  it('lists the models from /v1/providers (plain IDs) with the API default selected', async () => {
+  it('lists "Worker default" first, then the /v1/providers models (plain IDs), with Worker default selected', async () => {
     fakeApi('ok')
     const select = await openCustom()
-    await waitFor(() => expect(optionIds(select)).toEqual(['claude-sonnet-5-5', 'claude-opus-5-5']))
-    expect(select.value).toBe('claude-sonnet-5-5')
+    await waitFor(() => expect(optionIds(select)).toEqual(['', 'claude-sonnet-5-5', 'claude-opus-5-5']))
+    expect(select.value).toBe('')
+    expect(within(select).getAllByRole('option')[0]).toHaveTextContent('Worker default')
   })
 
-  it('falls back to the built-in list when /v1/providers fails', async () => {
+  it('falls back to the built-in list when /v1/providers fails, still with Worker default selected', async () => {
     fakeApi('fail')
     const select = await openCustom()
     await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('/v1/providers', expect.anything()))
-    expect(optionIds(select)).toEqual(FALLBACK_MODEL_CHOICES.options.map(o => o.id))
-    expect(select.value).toBe('claude-sonnet-5-5')
+    expect(optionIds(select)).toEqual(['', ...FALLBACK_MODEL_CHOICES.options.map(o => o.id)])
+    expect(select.value).toBe('')
   })
 
-  it('sends the picked model ID on a custom run', async () => {
-    fakeApi('ok')
-    const select = await openCustom()
-    await waitFor(() => expect(optionIds(select)).toContain('claude-opus-5-5'))
-    fireEvent.change(select, { target: { value: 'claude-opus-5-5' } })
-    fireEvent.click(await screen.findByText('repo-a'))
-    fireEvent.click(screen.getByText('Investigate 1 Repository(s)'))
+  for (const api of ['ok', 'fail'] as const) {
+    describe(`with /v1/providers ${api === 'ok' ? 'answering' : 'failing'}`, () => {
+      it('single-repo run with Worker default sends no model', async () => {
+        fakeApi(api)
+        const body = await startRun('single')
+        expect(body).not.toHaveProperty('model')
+        expect(body).toEqual({ repoName: 'repo-a', chunkSize: 10 })
+      })
 
-    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('/v1/investigate/daily', expect.objectContaining({ method: 'POST' })))
-    const call = mockFetch.mock.calls.find(c => c[0] === '/v1/investigate/daily')!
-    expect(JSON.parse(call[1].body)).toEqual({ repos: ['repo-a'], model: 'claude-opus-5-5', chunkSize: 10 })
-  })
+      it('custom run with Worker default sends no model', async () => {
+        fakeApi(api)
+        const body = await startRun('custom')
+        expect(body).not.toHaveProperty('model')
+        expect(body).toEqual({ repos: ['repo-a'], chunkSize: 10 })
+      })
 
-  it('sends the picked model ID on a single-repo run', async () => {
-    fakeApi('ok')
-    const select = await openCustom()
-    await waitFor(() => expect(optionIds(select)).toContain('claude-opus-5-5'))
-    fireEvent.change(select, { target: { value: 'claude-opus-5-5' } })
-    const repoSelect = screen.getAllByRole('combobox').find(s => s !== select)!
-    await waitFor(() => expect(optionIds(repoSelect as HTMLSelectElement)).toContain('repo-a'))
-    fireEvent.change(repoSelect, { target: { value: 'repo-a' } })
-    fireEvent.click(screen.getByText('Investigate Repository'))
+      it('single-repo run sends the picked model ID', async () => {
+        fakeApi(api)
+        expect(await startRun('single', 'claude-opus-5-5')).toEqual({ repoName: 'repo-a', model: 'claude-opus-5-5', chunkSize: 10 })
+      })
 
-    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('/v1/investigate/single', expect.objectContaining({ method: 'POST' })))
-    const call = mockFetch.mock.calls.find(c => c[0] === '/v1/investigate/single')!
-    expect(JSON.parse(call[1].body)).toEqual({ repoName: 'repo-a', model: 'claude-opus-5-5', chunkSize: 10 })
-  })
+      it('custom run sends the picked model ID', async () => {
+        fakeApi(api)
+        expect(await startRun('custom', 'claude-opus-5-5')).toEqual({ repos: ['repo-a'], model: 'claude-opus-5-5', chunkSize: 10 })
+      })
+    })
+  }
 })
 
 describe('modelChoicesFromBundle', () => {

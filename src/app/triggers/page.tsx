@@ -27,8 +27,9 @@ export default function TriggersPage() {
   const triggerSingle = useTriggerSingle()
   const triggerDaily = useTriggerDaily()
   const modelChoices = useModelChoices()
-  // The user's pick while it is still offered, else the API's default.
-  const model = modelChoices.options.some(o => o.id === customModel) ? customModel : modelChoices.defaultId
+  // The user's pick while it is still offered. '' = worker default: send no
+  // model, so the worker uses its own configured model.
+  const model = modelChoices.options.some(o => o.id === customModel) ? customModel : ''
 
   // Auto-discover on mount if no repos exist
   useEffect(() => {
@@ -70,7 +71,7 @@ export default function TriggersPage() {
 
     await triggerSingle.mutateAsync({
       repoName: selectedRepo,
-      model,
+      ...(model ? { model } : {}),
       chunkSize: parseInt(customChunkSize)
     })
     setSelectedRepo('')
@@ -94,7 +95,7 @@ export default function TriggersPage() {
 
     await triggerDaily.mutateAsync({
       repos: selectedRepos,
-      model,
+      ...(model ? { model } : {}),
       chunkSize: parseInt(customChunkSize)
     })
     setSelectedRepos([])
@@ -394,9 +395,10 @@ export default function TriggersPage() {
                   aria-label="Model"
                   className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 >
+                  <option value="">Worker default</option>
                   {modelChoices.options.map(o => (
                     <option key={o.id} value={o.id}>
-                      {o.alias} ({o.id}){o.id === modelChoices.defaultId ? ' (default)' : ''}
+                      {o.alias} ({o.id})
                     </option>
                   ))}
                 </select>
