@@ -2,6 +2,7 @@ import { logger } from '@/lib/logger'
 import { NextRequest, NextResponse } from 'next/server'
 import { temporalClient } from '@/lib/temporal'
 import { dynamoService } from '@/lib/dynamodb'
+import { DEFAULT_MODEL_ID } from '@/lib/models'
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
       {
         repo_name: repoName,
         repo_url: repoUrl,
-        model: model || 'us.anthropic.claude-sonnet-4-6',
+        model: model || DEFAULT_MODEL_ID,
         chunk_size: chunkSize || 10
       }
     )

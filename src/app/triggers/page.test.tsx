@@ -37,7 +37,7 @@ function fakeApi(providers: 'ok' | 'fail') {
   mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url === '/v1/repos') return json({ data: [{ name: 'repo-a', source: 'GitHub', enabled: true }] })
     if (url === '/v1/providers') return providers === 'ok' ? json({ data: BUNDLE }) : json({ error: 'down' }, 502)
-    if (url === '/v1/investigate/daily' && init?.method === 'POST') return json({ data: { workflowId: 'w1' } }, 202)
+    if (url.startsWith('/v1/investigate/') && init?.method === 'POST') return json({ data: { workflowId: 'w1' } }, 202)
     return json({ error: 'not found' }, 404)
   })
 }
@@ -72,7 +72,7 @@ describe('Triggers page model choices', () => {
     expect(select.value).toBe('claude-sonnet-5-5')
   })
 
-  it('sends the picked model ID when a run starts', async () => {
+  it('sends the picked model ID on a custom run', async () => {
     fakeApi('ok')
     const select = await openCustom()
     await waitFor(() => expect(optionIds(select)).toContain('claude-opus-5-5'))
@@ -84,9 +84,42 @@ describe('Triggers page model choices', () => {
     const call = mockFetch.mock.calls.find(c => c[0] === '/v1/investigate/daily')!
     expect(JSON.parse(call[1].body)).toEqual({ repos: ['repo-a'], model: 'claude-opus-5-5', chunkSize: 10 })
   })
+
+  it('sends the picked model ID on a single-repo run', async () => {
+    fakeApi('ok')
+    const select = await openCustom()
+    await waitFor(() => expect(optionIds(select)).toContain('claude-opus-5-5'))
+    fireEvent.change(select, { target: { value: 'claude-opus-5-5' } })
+    const repoSelect = screen.getAllByRole('combobox').find(s => s !== select)!
+    await waitFor(() => expect(optionIds(repoSelect as HTMLSelectElement)).toContain('repo-a'))
+    fireEvent.change(repoSelect, { target: { value: 'repo-a' } })
+    fireEvent.click(screen.getByText('Investigate Repository'))
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('/v1/investigate/single', expect.objectContaining({ method: 'POST' })))
+    const call = mockFetch.mock.calls.find(c => c[0] === '/v1/investigate/single')!
+    expect(JSON.parse(call[1].body)).toEqual({ repoName: 'repo-a', model: 'claude-opus-5-5', chunkSize: 10 })
+  })
 })
 
 describe('modelChoicesFromBundle', () => {
+  it('built-in list equals the agreed model table (sweep-1/model-table.md, anthropic column)', () => {
+    expect(FALLBACK_MODEL_CHOICES).toEqual({
+      options: [
+        { alias: 'sonnet', id: 'claude-sonnet-5-5' },
+        { alias: 'opus', id: 'claude-opus-5-5' },
+        { alias: 'haiku', id: 'claude-haiku-5-5' },
+        { alias: 'fable', id: 'claude-fable-5-2' },
+        { alias: 'sonnet-4.6', id: 'claude-sonnet-4-6' },
+        { alias: 'opus-4.6', id: 'claude-opus-4-6' },
+      ],
+      defaultId: 'claude-sonnet-5-5',
+    })
+  })
+
+  it('uses the fallback when models is an array', () => {
+    expect(modelChoicesFromBundle({ providers: { anthropic: { models: ['claude-opus-5-5'] } } })).toBe(FALLBACK_MODEL_CHOICES)
+  })
+
   it('never offers a retired or fake ID in the built-in list', () => {
     expect(FALLBACK_MODEL_CHOICES.options.filter(o => isBad(o.id))).toEqual([])
     expect(isBad('us.anthropic.claude-sonnet-4-20250514-v1:0')).toBe(true)

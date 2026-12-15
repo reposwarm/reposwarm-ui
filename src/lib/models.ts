@@ -28,6 +28,9 @@ export interface ProvidersFile {
 // The provider whose IDs we send (see above).
 export const MODEL_PROVIDER = 'anthropic'
 
+// Model sent when nothing else names one; same as the API's and the worker's default.
+export const DEFAULT_MODEL_ID = 'claude-sonnet-5-5'
+
 // Used when the API cannot be reached. Same as reposwarm-api src/providers.json
 // (agreed model table, API-4), `anthropic` column.
 export const FALLBACK_MODEL_CHOICES: ModelChoices = {
@@ -39,7 +42,7 @@ export const FALLBACK_MODEL_CHOICES: ModelChoices = {
     { alias: 'sonnet-4.6', id: 'claude-sonnet-4-6' },
     { alias: 'opus-4.6', id: 'claude-opus-4-6' },
   ],
-  defaultId: 'claude-sonnet-5-5',
+  defaultId: DEFAULT_MODEL_ID,
 }
 
 // Reads the model list for MODEL_PROVIDER from a /v1/providers bundle.
@@ -47,7 +50,7 @@ export const FALLBACK_MODEL_CHOICES: ModelChoices = {
 export function modelChoicesFromBundle(bundle: ProvidersFile | null | undefined): ModelChoices {
   const provider = bundle?.providers?.[MODEL_PROVIDER]
   const models = provider?.models
-  if (!models || typeof models !== 'object') return FALLBACK_MODEL_CHOICES
+  if (!models || typeof models !== 'object' || Array.isArray(models)) return FALLBACK_MODEL_CHOICES
 
   const options = Object.entries(models)
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '')

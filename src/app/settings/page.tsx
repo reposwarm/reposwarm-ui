@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Settings, Cpu, GitBranch, Users, ExternalLink } from 'lucide-react'
 import { RepoSwarmConfig, SystemHealth } from '@/lib/types'
 import { apiFetchJson } from '@/lib/api'
+import { DEFAULT_MODEL_ID } from '@/lib/models'
 
 export default function SettingsPage() {
   const { data: config } = useQuery<RepoSwarmConfig>({
@@ -27,7 +28,7 @@ export default function SettingsPage() {
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">Default Model</label>
             <div className="px-4 py-2 bg-background border border-border rounded-lg">
-              {config?.defaultModel || 'us.anthropic.claude-sonnet-4-6'}
+              {config?.defaultModel || DEFAULT_MODEL_ID}
             </div>
           </div>
           <div>
