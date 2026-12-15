@@ -17,6 +17,8 @@ The UI talks to two backends:
 2. **RepoSwarm API** (new — build a small Next.js API route layer) — triggers, config, repo list
 
 ### API Routes (Next.js `/app/api/`)
+> **Removed.** This was the original plan. These routes are gone; only a liveness-only `/api/health` is left. The UI now uses the RepoSwarm API server through `/v1`. See the README.
+
 All API routes proxy to the internal Temporal server or DynamoDB:
 
 | Route | Method | Description |
