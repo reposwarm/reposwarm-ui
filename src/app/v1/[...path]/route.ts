@@ -71,7 +71,9 @@ async function proxyToApi(req: NextRequest, params: { path: string[] }) {
     const value = response.headers.get(name)
     if (value !== null) outHeaders.set(name, value)
   }
-  return new NextResponse(data, { status: response.status, headers: outHeaders })
+  // 204 / 205 / 304 must not carry a body, or the Response constructor throws.
+  const body = [204, 205, 304].includes(response.status) ? null : data
+  return new NextResponse(body, { status: response.status, headers: outHeaders })
 }
 
 export async function GET(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {

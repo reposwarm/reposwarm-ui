@@ -137,6 +137,15 @@ describe('/v1 proxy: header allow-list', () => {
   })
 })
 
+describe('/v1 proxy: empty responses', () => {
+  it.each([204, 304])('upstream %i passes through without a body', async (status) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status })))
+    const res = await call('DELETE', 'tokens/tok-1')
+    expect(res.status).toBe(status)
+    expect(await res.text()).toBe('')
+  })
+})
+
 describe('/v1 proxy: cross-origin writes', () => {
   it.each([
     ['foreign Origin', { origin: 'https://evil.example' }],
