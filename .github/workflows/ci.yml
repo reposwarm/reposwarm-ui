@@ -59,25 +59,31 @@ jobs:
           done <<< "$FILES"
           echo "code=$CODE_CHANGED" >> "$GITHUB_OUTPUT"
 
-  # Pull requests: build the image only (no registry login, no push).
-  # Pushes to main with code changes: build and push to GHCR.
+  # Pull requests: build the amd64 image only (no registry login, no push).
+  # Pushes to main with code changes: build each platform on its own native
+  # runner, push it as <sha>-<arch>, then the manifest job joins them into
+  # :latest and :<sha>. arm64 used to build under QEMU on an amd64 runner,
+  # which took ~9x longer (npm ci 818 s vs 91 s) and twice left the runner
+  # unresponsive until force-cancelled.
   docker:
     needs: [test, changes]
-    runs-on: ubuntu-latest
-    # Fail a hung build instead of holding the runner for the 6 h default.
-    # Three attempts at 30 min plus the two waits fit inside this.
-    timeout-minutes: 100
     if: >-
       always() && needs.test.result == 'success' &&
       (github.event_name == 'pull_request' || needs.changes.outputs.code == 'true')
+    strategy:
+      matrix:
+        arch: ${{ fromJSON(github.event_name == 'push' && '["amd64","arm64"]' || '["amd64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    # Fail a hung build instead of holding the runner for the 6 h default.
+    # Three attempts at 30 min plus the two waits fit inside this.
+    timeout-minutes: 100
     permissions:
       contents: read
       packages: write
     env:
       PUSH: ${{ github.event_name == 'push' }}
-      # Pull requests build amd64 only and do not write the cache, to keep the run short.
-      PLATFORMS: ${{ github.event_name == 'push' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
-      CACHE_TO: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
+      # Pull requests do not write the cache, to keep the run short.
+      CACHE_TO: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', matrix.arch) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -102,11 +108,9 @@ jobs:
         with: &build
           context: .
           push: ${{ env.PUSH == 'true' }}
-          platforms: ${{ env.PLATFORMS }}
-          tags: |
-            ghcr.io/reposwarm/ui:latest
-            ghcr.io/reposwarm/ui:${{ github.sha }}
-          cache-from: type=gha
+          platforms: linux/${{ matrix.arch }}
+          tags: ghcr.io/reposwarm/ui:${{ github.sha }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: ${{ env.CACHE_TO }}
 
       - name: Wait before retry
@@ -131,12 +135,38 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with: *build
 
-  # Single required check. Test jobs must succeed; only changes and docker may be
-  # skipped (changes skips on pull requests, docker skips on docs-only pushes).
+  # Pushes only: join the per-arch images into one multi-platform tag.
+  manifest:
+    needs: docker
+    if: needs.docker.result == 'success' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Create multi-platform tags
+        env:
+          IMG: ghcr.io/reposwarm/ui
+          SHA: ${{ github.sha }}
+        run: |
+          docker buildx imagetools create -t "$IMG:latest" -t "$IMG:$SHA" "$IMG:$SHA-amd64" "$IMG:$SHA-arm64"
+          docker buildx imagetools inspect "$IMG:$SHA"
+
+  # Single required check. Test jobs must succeed; only changes, docker and
+  # manifest may be skipped (changes and manifest skip on pull requests, docker
+  # and manifest skip on docs-only pushes).
   ci:
     name: CI
     if: always()
-    needs: [test, changes, docker]
+    needs: [test, changes, docker, manifest]
     runs-on: ubuntu-latest
     steps:
       - name: Gate
