@@ -64,6 +64,7 @@ describe('/v1 proxy: path stays inside /v1', () => {
     ['lower-case encoded backslash', '..%5c..%5cadmin'],
     ['encoded dots', '%2e%2e%2F%2e%2e%2Fadmin'],
     ['NUL byte', 'repos%00'],
+    ['empty segment', 'repos//x'],
   ])('%s → 400 and no upstream call', async (_name, rawPath) => {
     for (const method of ['GET', 'POST', 'DELETE'] as const) {
       const res = await call(method, rawPath)
@@ -89,9 +90,9 @@ describe('/v1 proxy: path stays inside /v1', () => {
 })
 
 describe('/v1 proxy: header allow-list', () => {
-  it('never forwards Cookie or hop-by-hop headers', async () => {
+  it('never forwards other cookies or hop-by-hop headers', async () => {
     await call('GET', 'repos', {
-      cookie: 'reposwarm-ui-auth=secret-cookie',
+      cookie: 'session=other; tracking=abc',
       connection: 'keep-alive, x-foo',
       'keep-alive': 'timeout=5',
       'proxy-authorization': 'Basic Zm9vOmJhcg==',
@@ -113,6 +114,49 @@ describe('/v1 proxy: header allow-list', () => {
     expect(sentHeaders(0).get('authorization')).toBe(`Bearer ${FAKE_TOKEN}`)
     await call('GET', 'repos', { authorization: 'Bearer caller-token' })
     expect(sentHeaders(1).get('authorization')).toBe('Bearer caller-token')
+  })
+
+  it('forwards only the sign-in cookie out of several', async () => {
+    await call('GET', 'repos', { cookie: 'a=1; reposwarm-ui-auth=fake-cookie-jwt; b=2; reposwarm-ui-authx=3' })
+    expect(sentHeaders().get('cookie')).toBe('reposwarm-ui-auth=fake-cookie-jwt')
+  })
+
+  it('a repeated sign-in cookie sends the last value, as the API reads it', async () => {
+    await call('GET', 'repos', { cookie: 'reposwarm-ui-auth=first; reposwarm-ui-auth=last' })
+    expect(sentHeaders().get('cookie')).toBe('reposwarm-ui-auth=last')
+  })
+
+  // The API reads Authorization first and the cookie only when there is no
+  // Bearer header. Same caller as main in each of the three setups.
+  it('setup: server token only → Bearer server token, no cookie', async () => {
+    await call('GET', 'repos')
+    expect(sentHeaders().get('authorization')).toBe(`Bearer ${FAKE_TOKEN}`)
+    expect(sentHeaders().get('cookie')).toBeNull()
+  })
+
+  it('setup: cookie only (no API_BEARER_TOKEN) → cookie, no Authorization', async () => {
+    delete process.env.API_BEARER_TOKEN
+    await call('GET', 'repos', { cookie: 'reposwarm-ui-auth=fake-cookie-jwt' })
+    expect(sentHeaders().get('authorization')).toBeNull()
+    expect(sentHeaders().get('cookie')).toBe('reposwarm-ui-auth=fake-cookie-jwt')
+  })
+
+  it('setup: both set → Bearer server token (wins at the API) plus the cookie', async () => {
+    await call('GET', 'repos', { cookie: 'reposwarm-ui-auth=fake-cookie-jwt' })
+    expect(sentHeaders().get('authorization')).toBe(`Bearer ${FAKE_TOKEN}`)
+    expect(sentHeaders().get('cookie')).toBe('reposwarm-ui-auth=fake-cookie-jwt')
+  })
+
+  it('does not follow an upstream redirect', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url: String(url), init })
+      return new Response(null, { status: 302, headers: { Location: 'http://api.internal:3000/admin' } })
+    }))
+    const res = await call('GET', 'repos')
+    expect(calls).toHaveLength(1)
+    expect(calls[0].init.redirect).toBe('manual')
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBeNull()
   })
 
   it('forwards Content-Type on writes', async () => {
@@ -155,6 +199,9 @@ describe('/v1 proxy: cross-origin writes', () => {
     ['Sec-Fetch-Site same-site', { 'sec-fetch-site': 'same-site', origin: 'http://other.ui.local:3000' }],
     ['matching Origin but browser says cross-site', { origin: UI, 'sec-fetch-site': 'cross-site' }],
     ['Origin with same host, other port', { origin: 'http://ui.local:4000' }],
+    ['Sec-Fetch-Site same-site, matching Origin', { 'sec-fetch-site': 'same-site', origin: UI }],
+    ['Sec-Fetch-Site none, foreign Origin', { 'sec-fetch-site': 'none', origin: 'https://evil.example' }],
+    ['X-Forwarded-Host: only the first value counts', { 'x-forwarded-host': 'ui.local:3000, evil.example', origin: 'https://evil.example' }],
   ])('%s → 403 and no upstream call', async (_name, headers) => {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
       const res = await call(method, 'services/api/restart', headers)
