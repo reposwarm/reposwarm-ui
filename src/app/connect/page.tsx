@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Terminal, Copy, Check, Monitor, Key, Globe, BookOpen, Trash2, Eye, EyeOff, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -57,7 +57,8 @@ function TokenManager() {
     }
   }
 
-  useState(() => { fetchTokens() })
+  // Load once in the browser after mount; never during the build's prerender.
+  useEffect(() => { fetchTokens() }, [])
 
   const generateToken = async () => {
     setGenerating(true)
