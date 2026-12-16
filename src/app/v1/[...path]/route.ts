@@ -27,6 +27,34 @@ function isSafeSegment(segment: string): boolean {
   return segment !== '' && segment !== '.' && segment !== '..' && !/[/\\%\u0000-\u001f\u007f]/.test(segment)
 }
 
+// One wiki repo name: the segment after /v1/wiki/ in GET /v1/wiki/<name>,
+// /v1/wiki/<name>/raw and /v1/wiki/<name>/<section>. Docs may be saved under
+// 'owner/repo', a URL ('https://host/o/r') or a name holding '%', so this one
+// segment may hold '/' and '%'. It is re-encoded below as ONE segment
+// ('/' -> %2F, '%' -> %25), so the API gets the same name back.
+// Refused: empty, '\\', control characters, and a '.' or '..' part between
+// slashes, in the name as given or after each of up to 3 more decodes of
+// %00-%7F (so '%2e%2e' and '..%252F..' cannot become '..' at a hop that decodes
+// again). A name that a 4th decode would still change is refused.
+const ASCII_ESCAPE = /%([0-7][0-9a-f])/gi
+function isWikiRepoName(name: string): boolean {
+  if (name === '') return false
+  let form = name
+  for (let round = 0; round < 4; round++) {
+    if (/[\\\u0000-\u001f\u007f]/.test(form) || form.split('/').some(part => part === '.' || part === '..')) return false
+    const next = form.replace(ASCII_ESCAPE, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    if (next === form) return true
+    form = next
+  }
+  return false
+}
+
+// Every segment passes isSafeSegment, except the repo name of a wiki read.
+function isSafePath(method: string, path: string[]): boolean {
+  const wikiRead = (method === 'GET' || method === 'HEAD') && path[0] === 'wiki' && (path.length === 2 || path.length === 3)
+  return path.every((segment, i) => (wikiRead && i === 1 ? isWikiRepoName(segment) : isSafeSegment(segment)))
+}
+
 // A browser write from another site (CSRF) is refused. Tools that send no
 // Origin and no Sec-Fetch-Site (the CLI, curl) are not browsers and pass.
 function isCrossSiteWrite(req: NextRequest): boolean {
@@ -46,7 +74,7 @@ function isCrossSiteWrite(req: NextRequest): boolean {
 }
 
 async function proxyToApi(req: NextRequest, params: { path: string[] }) {
-  if (!params.path.every(isSafeSegment)) {
+  if (!isSafePath(req.method, params.path)) {
     return NextResponse.json({ error: 'Invalid path' }, { status: 400 })
   }
   if (isCrossSiteWrite(req)) {
