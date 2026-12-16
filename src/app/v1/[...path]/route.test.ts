@@ -269,3 +269,114 @@ describe('/v1 proxy: every call the UI pages make still passes', () => {
     expect(calls[0].init.method).toBe(method)
   })
 })
+
+describe('/v1 proxy: wiki repo names with / or % (R6-1)', () => {
+  const huge = `o/${'x'.repeat(2000)}`
+  // [label, raw path segment as the UI page sends it (encodeURIComponent), the name the API must get]
+  const OPENS: [string, string][] = [
+    ['owner/repo', 'jonschlinkert/is-odd'],
+    ['URL name', 'https://github.com/o/r'],
+    ['URL name with .git and trailing slash', 'https://github.com/o/r.git/'],
+    ['literal %2F in a name', 'a%2Fb'],
+    ['% name (sourcehut %7E)', 'git.sr.ht~%7Euser~repo'],
+    ['stray %', '100%'],
+    ['name that decodes 3 more times, to a plain letter', 'a%252541'],
+    ['stray % before a slash', 'a%/b'],
+    ['~ key name', 'github.com~chalk~strip-ansi'],
+    ['space', 'my repo/x y'],
+    ['unicode', 'café/日本'],
+    ['dots that are not a whole part', 'a/.b/..c/d.'],
+    ['trailing slash', 'a/'],
+    ['leading slash', '/a'],
+    ['double slash', 'a//b'],
+    ['very long name', huge],
+  ]
+
+  it.each(OPENS)('%s opens as ONE segment, the same name at the API (list, raw, section)', async (_label, name) => {
+    const seg = encodeURIComponent(name)
+    for (const tail of ['', '/raw', '/hl_overview']) {
+      const res = await call('GET', `wiki/${seg}${tail}`)
+      expect(res.status).toBe(200)
+    }
+    expect(calls).toHaveLength(3)
+    for (const [i, tail] of [[0, []], [1, ['raw']], [2, ['hl_overview']]] as const) {
+      const parts = upstreamPath(i).split('/').slice(1)
+      expect(parts).toEqual(['v1', 'wiki', seg, ...tail])
+      expect(decodeURIComponent(parts[2])).toBe(name)
+    }
+  })
+
+  it.each([
+    ['..%2F..%2Fadmin'],
+    ['..%2F..'],
+    ['a%2F..%2Fb'],
+    ['a%2F.%2Fb'],
+    ['..%2Fhealth'],
+    ['%2e%2e'],
+    ['%2e%2e%2Fadmin'],
+    ['%2E%2E%2Fadmin'],
+    ['.'],
+    ['..'],
+    // one decode more (double encoding)
+    ['%252e%252e'],
+    ['..%252F..%252Fadmin'],
+    ['a%252F..%252Fb'],
+    ['%252E%252E%252Fx'],
+    ['x%25%2F%252e%252e'],
+    // two and three decodes more
+    ['%25252e%25252e'],
+    ['%2525252e%2525252e'],
+    // a 4th decode would still change it
+    ['%252525252e'],
+    ['%2525252541'],
+    // backslash, control characters, empty
+    ['a%5Cb'],
+    ['a%5C..%5Cb'],
+    ['a%255Cb'],
+    ['a%00b'],
+    ['a%0Ab'],
+    ['a%0Db'],
+    ['a%250Ab'],
+    ['a%2500b'],
+    ['a%7Fb'],
+    ['a%257Fb'],
+    [''],
+  ])('wiki name %s → 400 on list, raw and section, no upstream call', async (seg) => {
+    for (const tail of ['', '/raw', '/hl_overview']) {
+      const res = await call('GET', `wiki/${seg}${tail}`)
+      expect(res.status).toBe(400)
+    }
+    expect(calls).toHaveLength(0)
+  })
+
+  it.each([
+    ['section segment', 'GET', 'wiki/r/a%2Fb'],
+    ['section segment with %', 'GET', 'wiki/r/a%25b'],
+    ['4 segments', 'GET', 'wiki/a%2Fb/raw/x'],
+    ['other route: repos', 'GET', 'repos/a%2Fb'],
+    ['other route: repos with %', 'GET', 'repos/a%25b'],
+    ['other route: workflows', 'GET', 'workflows/a%2Fb/history'],
+    ['other first segment', 'GET', 'wikix/a%2Fb'],
+    ['upper-case WIKI', 'GET', 'WIKI/a%2Fb'],
+    ['nested under another route', 'GET', 'repos/wiki/a%2Fb'],
+    ['POST', 'POST', 'wiki/a%2Fb'],
+    ['PUT', 'PUT', 'wiki/a%2Fb'],
+    ['PATCH', 'PATCH', 'wiki/a%25b/raw'],
+    ['DELETE', 'DELETE', 'wiki/a%2Fb'],
+  ] as const)('/ and %% stay refused outside the wiki repo name: %s', async (_label, method, rawPath) => {
+    const res = await call(method, rawPath)
+    expect(res.status).toBe(400)
+    expect(calls).toHaveLength(0)
+  })
+
+  it.each([
+    ['3000-deep %25 nesting', `%${'25'.repeat(3000)}2e`, 400],
+    ['20000 escapes', `${'%2541'.repeat(20000)}`, 200],
+    ['20000 slashes', `${'a%2F'.repeat(20000)}`, 200],
+  ])('%s is decided quickly (no slow input)', async (_label, seg, status) => {
+    const t = performance.now()
+    const res = await call('GET', `wiki/${seg}/raw`)
+    expect(res.status).toBe(status)
+    expect(performance.now() - t).toBeLessThan(500)
+  })
+})
