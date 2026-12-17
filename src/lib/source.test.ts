@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countSources, KNOWN_SOURCES, shownSource, sourceOf, UNKNOWN_SOURCE } from './source'
+import { countSources, filterButtonText, KNOWN_SOURCES, looksLikeAll, shownSource, sourceOf, UNKNOWN_SOURCE } from './source'
 
 describe('sourceOf: the label pages filter and count by', () => {
   it.each(KNOWN_SOURCES)('keeps the API label %s', label => {
@@ -104,5 +104,28 @@ describe('countSources: every label present, in a stable order', () => {
 
   it('no rows: no labels', () => {
     expect(countSources([])).toEqual([])
+  })
+})
+
+describe('looksLikeAll and filterButtonText: no label reads as the All button', () => {
+  it.each([
+    'All', 'all', 'ALL', 'aLl', 'All\u200d', 'A\u200cll', 'All\ufe0f', 'A\u{e0100}ll', '\uff21ll', '\uff41\uff4c\uff4c',
+    '“All”', '‘all’', '"All"', "'all'", '`all`', '«All»', '““All””', 'All\u00a0', '\u3000All',
+  ])('%j reads as All and is quoted', label => {
+    expect(looksLikeAll(label)).toBe(true)
+    expect(filterButtonText(label)).toBe(`“${label}”`)
+  })
+  it.each([
+    'Al', 'Alll', 'A ll', 'Allx', 'xAll', 'GitHub', '\u0410ll' /* Cyrillic А: a homoglyph, not caught */, `All${'\u200d'.repeat(5000)}`,
+  ])('%j does not read as All', label => {
+    expect(looksLikeAll(label)).toBe(false)
+  })
+  it('a quoted label never shows the text of a less-quoted one', () => {
+    const shown = ['All', '“All”', '““All””'].map(filterButtonText)
+    expect(shown).toEqual(['“All”', '““All””', '“““All”””'])
+  })
+  it('other labels are only cut', () => {
+    expect(filterButtonText('GitLab')).toBe('GitLab')
+    expect(filterButtonText('x'.repeat(50))).toBe(`${'x'.repeat(40)}…`)
   })
 })

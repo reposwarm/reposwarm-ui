@@ -61,3 +61,30 @@ export function countSources(repos: { source?: unknown }[]): [string, number][] 
   }
   return Array.from(counts).sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0))
 }
+
+// Marks that leave a word looking the same: joiners and variation selectors.
+const SAME_LOOK_MARKS = /[\u200c\u200d\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu
+// Quote marks and spaces a label may wrap itself in.
+const WRAPPING = /^[\p{Pi}\p{Pf}"'`\s]+|[\p{Pi}\p{Pf}"'`\s]+$/gu
+
+/**
+ * Whether a label reads as the All button: after NFKC folding (fullwidth
+ * letters), with joiners and variation selectors and any wrapping quotes
+ * taken out, it is "all" in any case. Look-alike letters from other scripts
+ * (a Cyrillic "А") are not caught.
+ */
+export function looksLikeAll(label: string): boolean {
+  // A label past the cut window is shown with "…", so it cannot read as All.
+  if (label.length > CUT_WINDOW) return false
+  return label.normalize('NFKC').replace(SAME_LOOK_MARKS, '').replace(WRAPPING, '').toLowerCase() === 'all'
+}
+
+/**
+ * A label's filter-button text: cut, and wrapped in “ ” when it reads as All.
+ * A label that is already “All” reads as All too, so it gets one more pair
+ * and never shows the same text as a quoted "All".
+ */
+export function filterButtonText(label: string): string {
+  const shown = shownSource(label)
+  return looksLikeAll(label) ? `“${shown}”` : shown
+}

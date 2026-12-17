@@ -7,7 +7,7 @@ import { useModelChoices } from '@/hooks/useModels'
 import { Play, Clock, Zap, ChevronDown, Radar, Search, Filter, X } from 'lucide-react'
 import { TriggerModal } from '@/components/TriggerModal'
 import toast from 'react-hot-toast'
-import { countSources, shownSource, sourceOf } from '@/lib/source'
+import { countSources, filterButtonText, shownSource, sourceOf } from '@/lib/source'
 
 // A source label to show, or null for all. Not the text 'all': a row may be labelled that.
 type SourceFilter = string | null
@@ -160,7 +160,7 @@ export default function TriggersPage() {
               : 'bg-background text-muted-foreground hover:bg-accent'
           }`}
         >
-          {s === null ? 'All' : s.toLowerCase() === 'all' ? `“${shownSource(s)}”` : shownSource(s)}
+          {s === null ? 'All' : filterButtonText(s)}
         </button>
       ))}
     </div>
@@ -209,11 +209,17 @@ export default function TriggersPage() {
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Sources</p>
-            <p className="font-medium">
-              {repos
-                ? sources.length === 0 ? 'None' : sources.map(([s, n]) => `${n} ${shownSource(s)}`).join(', ')
-                : '...'}
-            </p>
+            {/* One boxed item per label, no text between them: a label holding
+                ", 9 GitLab" stays inside its own box and cannot read as a count. */}
+            {repos && sources.length > 0 ? (
+              <ul aria-label="Sources" className="flex flex-wrap gap-1 font-medium">
+                {sources.map(([s, n]) => (
+                  <li key={s} className="rounded border border-border px-1.5 text-sm">{`${n} ${shownSource(s)}`}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="font-medium">{repos ? 'None' : '...'}</p>
+            )}
           </div>
         </div>
       </div>

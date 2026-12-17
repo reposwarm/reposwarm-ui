@@ -65,8 +65,14 @@ function singleOptions() {
 function customNames() {
   return screen.queryAllByRole('checkbox').map(c => c.closest('label')!.querySelector('span')!.textContent)
 }
+// The Sources items, one per label (joined here with ", " to read them).
+function sourceItems() {
+  const list = screen.queryByRole('list', { name: 'Sources' })
+  return list ? within(list).getAllByRole('listitem').map(li => li.textContent) : []
+}
 function sourcesLine() {
-  return screen.getByText('Sources').nextElementSibling!.textContent
+  const items = sourceItems()
+  return items.length ? items.join(', ') : screen.getByText('Sources').nextElementSibling!.textContent
 }
 
 describe('Triggers page: every source label the API sends', () => {
@@ -188,6 +194,89 @@ describe('Triggers page: every source label the API sends', () => {
     await waitFor(() => expect(buttonLabels(filterGroups()[0])).toEqual(['All', 'GitHub', '“All”']))
     fireEvent.click(within(filterGroups()[0]).getByRole('button', { name: '“All”' }))
     expect(singleOptions()).toEqual(['a'])
+  })
+
+  it.each([
+    ['All + zero-width joiner', 'All\u200d'],
+    ['All + zero-width non-joiner', 'A\u200cll'],
+    ['All + variation selector', 'All\ufe0f'],
+    ['fullwidth', '\uff21ll'],
+    ['fullwidth, upper case', '\uff21\uff2c\uff2c'],
+    ['upper case', 'ALL'],
+    ['inner no-break space at the end', 'All\u00a0'],
+  ])('a label that reads as All is quoted too: %s', async (_label, source) => {
+    fakeRepos([{ name: 'a', source, enabled: true }, { name: 'g', source: 'GitHub', enabled: true }])
+    renderPage()
+    await waitFor(() => expect(buttonLabels(filterGroups()[0])).toHaveLength(3))
+    const shown = buttonLabels(filterGroups()[0])[2]!
+    expect(shown.startsWith('“') && shown.endsWith('”')).toBe(true)
+    fireEvent.click(within(filterGroups()[0]).getByRole('button', { name: shown }))
+    expect(singleOptions()).toEqual(['a'])
+  })
+
+  it('a label already in curly quotes never shows the same text as a quoted All', async () => {
+    fakeRepos([
+      { name: 'a', source: 'All', enabled: true },
+      { name: 'q', source: '“All”', enabled: true },
+      { name: 'qq', source: '““All””', enabled: true },
+      { name: 's', source: '"all"', enabled: true },
+    ])
+    renderPage()
+    await waitFor(() => expect(buttonLabels(filterGroups()[0])).toHaveLength(5))
+    const labels = buttonLabels(filterGroups()[0])
+    expect(new Set(labels).size).toBe(5)
+    expect(labels).toContain('“All”')
+    expect(labels).toContain('““All””')
+    expect(labels).toContain('“““All”””')
+    for (const [name, text] of [['a', '“All”'], ['q', '““All””'], ['qq', '“““All”””'], ['s', '“"all"”']]) {
+      fireEvent.click(within(filterGroups()[0]).getByRole('button', { name: text }))
+      expect(singleOptions()).toEqual([name])
+    }
+  })
+
+  it('a label holding ", 9 GitLab" stays one Sources item, not a fake count', async () => {
+    fakeRepos([{ name: 'a', source: 'GitHub, 9 GitLab', enabled: true }, { name: 'g', source: 'Git', enabled: true }])
+    renderPage()
+    await waitFor(() => expect(sourceItems()).toEqual(['1 Git', '1 GitHub, 9 GitLab']))
+    expect(screen.getByRole('list', { name: 'Sources' }).childNodes).toHaveLength(2) // no text between items
+  })
+
+  it('custom filter: odd and cleaned labels filter right there too', async () => {
+    fakeRepos([
+      ...ODD_ROWS,
+      { name: 'spaced', source: ' GitHub', enabled: true },
+      { name: 'zw', source: 'Git\u200bHub', enabled: true },
+    ])
+    renderPage()
+    fireEvent.click(screen.getByText('Show Options'))
+    await waitFor(() => expect(customNames()).toHaveLength(ODD_ROWS.length + 2))
+    const pick = (name: string) => fireEvent.click(within(filterGroups()[1]).getByRole('button', { name }))
+    pick('GitHub')
+    expect(customNames()).toEqual(['gh', 'spaced', 'zw'])
+    pick('Unknown')
+    expect(customNames()).toEqual(['obj', 'arr', 'nul', 'missing', 'empty', 'num'])
+    pick('GitbaL')
+    expect(customNames()).toEqual(['bidi'])
+    pick('Gitea')
+    expect(customNames()).toEqual(['ctrl'])
+    pick('“all”')
+    expect(customNames()).toEqual(['word-all'])
+    expect(singleOptions()).toHaveLength(ODD_ROWS.length + 2) // the single filter did not move
+  })
+
+  it('custom filter: a pick whose label is gone is forgotten', async () => {
+    fakeRepos(RUN_ROWS)
+    const { client } = renderPage()
+    fireEvent.click(screen.getByText('Show Options'))
+    await waitFor(() => expect(customNames()).toHaveLength(15))
+    fireEvent.click(within(filterGroups()[1]).getByRole('button', { name: 'GitLab' }))
+    expect(customNames()).toEqual(['gl-row'])
+    act(() => { client.setQueryData(['repos'], RUN_ROWS.filter(r => r.source !== 'GitLab')) })
+    await waitFor(() => expect(customNames()).toHaveLength(14))
+    act(() => { client.setQueryData(['repos'], RUN_ROWS) })
+    await waitFor(() => expect(buttonLabels(filterGroups()[1])).toEqual(['All', 'GitHub', 'GitLab', 'Git']))
+    expect(customNames()).toHaveLength(15)
+    expect(within(filterGroups()[1]).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('the pressed button keeps keyboard focus (buttons are not rebuilt)', async () => {
