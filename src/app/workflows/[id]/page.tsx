@@ -17,6 +17,7 @@ import {
   INVESTIGATION_STEPS,
   extractCompletedStepsFromHistory,
 } from '@/lib/investigation-progress'
+import { repoNameFromHistory } from '@/lib/run-repo'
 
 function extractRepoName(workflowId: string): string | null {
   // Format: investigate-single-{repoName}-{timestamp}
@@ -39,9 +40,10 @@ interface InvestigationProgressProps {
 }
 
 function InvestigationProgress({ workflowId, isRunning }: InvestigationProgressProps) {
-  const repoName = extractRepoName(workflowId)
-  const { data: wikiData } = useWikiSections(repoName, isRunning ? 5000 : false)
   const { data: history } = useWorkflowHistory(workflowId, undefined, isRunning ? 5000 : false)
+  // Docs are saved under the run input's repo name; the id is the fallback.
+  const repoName = history ? repoNameFromHistory(history.events) ?? extractRepoName(workflowId) : null
+  const { data: wikiData } = useWikiSections(repoName, isRunning ? 5000 : false)
 
   // Compute completed steps from both wiki and history
   const { completedIds, completedCount, pct, activeStep } = useMemo(() => {

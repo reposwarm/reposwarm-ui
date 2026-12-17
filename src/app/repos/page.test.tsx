@@ -37,3 +37,38 @@ describe('Repositories page: add form', () => {
     expect(body).toEqual({ name: 'new', url, enabled: true })
   })
 })
+
+describe('Repositories page: which repo shows as investigating', () => {
+  // Ids as the API and the worker make them (reposwarm-api/src/routes/investigate.ts:89-90, 543).
+  async function investigating(repoNames: string[], runningId: string) {
+    mockFetch.mockImplementation(async (u: string) => {
+      if (u === '/v1/repos') return json({ data: repoNames.map(name => ({ name, url: `https://git.corp/${name}`, enabled: true })) })
+      return json({ data: { executions: [{
+        workflowId: runningId, runId: 'run-1', type: 'InvestigateSingleRepoWorkflow', status: 'Running',
+        startTime: '2026-12-17T10:00:00Z', taskQueueName: 'q', stale: false, startedAgo: '1m ago',
+      }] } })
+    })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RepositoriesPage />
+      </QueryClientProvider>
+    )
+    await screen.findByRole('heading', { name: repoNames[0] })
+    await screen.findByText(/1 investigating/)
+    return repoNames.filter(name => {
+      const card = screen.getByRole('heading', { name }).closest('.bg-card') as HTMLElement
+      return card.textContent!.includes('Investigating...')
+    })
+  }
+
+  it.each([
+    ['a run of reposwarm-api is not a run of api', ['api', 'reposwarm-api'], 'investigate-single-reposwarm-api-1797500000', ['reposwarm-api']],
+    ['a run of app is not a run of app-2', ['app', 'app-2'], 'investigate-single-app-2-1797500000', ['app-2']],
+    ['a name holding / (the id has _)', ['owner/repo', 'repo'], 'investigate-single-owner_repo-1797500000', ['owner/repo']],
+    ["the worker's daily child", ['api', 'web'], 'investigate-single-repo-api', ['api']],
+    ["the worker client's run", ['api', 'web'], 'investigate-single-repo-api-0a1b2c3d', ['api']],
+    ['a run of a repo named repo-api', ['api', 'repo-api'], 'investigate-single-repo-api-1797500000', ['repo-api']],
+  ])('%s', async (_case, repoNames, runningId, expected) => {
+    expect(await investigating(repoNames, runningId)).toEqual(expected)
+  })
+})
