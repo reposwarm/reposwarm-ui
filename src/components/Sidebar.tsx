@@ -18,6 +18,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useState, useEffect } from 'react'
 import { useWorkflows } from '@/hooks/useWorkflows'
+import { version } from '../../package.json'
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: Home },
@@ -97,7 +98,7 @@ export function Sidebar() {
       </nav>
       <div className="border-t border-border p-4">
         <div className="text-xs text-muted-foreground">
-          <div>v2.0.0</div>
+          <div>v{version}</div>
           <div className="mt-1">© 2026 RepoSwarm</div>
         </div>
       </div>
