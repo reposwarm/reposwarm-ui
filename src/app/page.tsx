@@ -8,10 +8,10 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { DataTable } from '@/components/DataTable'
 import { InfrastructurePanel } from '@/components/InfrastructurePanel'
 import { formatDate, formatDuration } from '@/lib/utils'
-import { workerSummary } from '@/lib/health'
 import { useTriggerDaily } from '@/hooks/useTrigger'
 import { useRouter } from 'next/navigation'
 import { DashboardStats, SystemHealth, WorkflowExecution, Repository } from '@/lib/types'
+import { workerSummary } from '@/lib/health'
 
 export default function DashboardPage() {
   const router = useRouter()
