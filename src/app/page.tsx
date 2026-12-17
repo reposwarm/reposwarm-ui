@@ -7,7 +7,7 @@ import { StatsCard } from '@/components/StatsCard'
 import { StatusBadge } from '@/components/StatusBadge'
 import { DataTable } from '@/components/DataTable'
 import { InfrastructurePanel } from '@/components/InfrastructurePanel'
-import { formatDate, formatDuration } from '@/lib/utils'
+import { formatDate, formatDuration, runDuration, workflowTypeLabel } from '@/lib/utils'
 import { useTriggerDaily } from '@/hooks/useTrigger'
 import { useRouter } from 'next/navigation'
 import { DashboardStats, SystemHealth, WorkflowExecution, Repository } from '@/lib/types'
@@ -73,6 +73,7 @@ export default function DashboardPage() {
     {
       key: 'type',
       header: 'Type',
+      accessor: (row: WorkflowExecution) => workflowTypeLabel(row.type),
       sortable: true
     },
     {
@@ -91,8 +92,10 @@ export default function DashboardPage() {
     {
       key: 'duration',
       header: 'Duration',
-      accessor: (row: WorkflowExecution) =>
-        row.duration ? formatDuration(row.duration) : '-'
+      accessor: (row: WorkflowExecution) => {
+        const duration = runDuration(row)
+        return duration !== undefined ? formatDuration(duration) : '-'
+      }
     }
   ]
 
