@@ -9,6 +9,9 @@ const pageTitles: Record<string, string> = {
   '/workflows': 'Workflows',
   '/repos': 'Repositories',
   '/triggers': 'Triggers',
+  '/wiki': 'Wiki',
+  '/errors': 'Errors',
+  '/connect': 'Connect CLI',
   '/settings': 'Settings',
 }
 
