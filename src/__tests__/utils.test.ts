@@ -27,14 +27,14 @@ describe('Types', () => {
     const execution = {
       workflowId: 'test',
       runId: 'run-1',
-      type: 'single' as const,
+      type: 'InvestigateSingleRepoWorkflow' as const,
       status: 'Running',
       startTime: new Date().toISOString(),
       taskQueueName: 'tq',
     }
     expect(execution.workflowId).toBeTruthy()
     expect(execution.runId).toBeTruthy()
-    expect(['single', 'multi', 'daily']).toContain(execution.type)
+    expect(['InvestigateSingleRepoWorkflow', 'InvestigateReposWorkflow']).toContain(execution.type)
   })
 
   it('SystemHealth structure is valid', () => {
