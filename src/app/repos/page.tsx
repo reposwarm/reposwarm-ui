@@ -5,6 +5,7 @@ import { useRepos, useAddRepo, useUpdateRepo, useDeleteRepo, useDiscoverRepos } 
 import { useTriggerSingle } from '@/hooks/useTrigger'
 import { useWorkflows } from '@/hooks/useWorkflows'
 import { RepoCard } from '@/components/RepoCard'
+import { isRunOfRepo } from '@/lib/run-repo'
 import { Plus, Search, Radar } from 'lucide-react'
 import { Repository, WorkflowExecution } from '@/lib/types'
 import toast from 'react-hot-toast'
@@ -12,7 +13,7 @@ import toast from 'react-hot-toast'
 function getRunningWorkflowForRepo(repoName: string, workflows: WorkflowExecution[]): WorkflowExecution | null {
   return workflows.find(w =>
     w.status.toLowerCase() === 'running' &&
-    w.workflowId.includes(repoName)
+    isRunOfRepo(w.workflowId, repoName)
   ) || null
 }
 

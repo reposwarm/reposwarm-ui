@@ -205,9 +205,9 @@ export default function ConnectPage() {
         <p className="text-sm text-muted-foreground">
           One-line install (macOS, Linux — x86_64 and ARM64):
         </p>
-        <CodeBlock>{'curl -fsSL https://raw.githubusercontent.com/loki-bedlam/reposwarm-cli/main/install.sh | sh'}</CodeBlock>
+        <CodeBlock>{'curl -fsSL https://raw.githubusercontent.com/reposwarm/reposwarm-cli/main/install.sh | sh'}</CodeBlock>
         <p className="text-xs text-muted-foreground">
-          Or install from source: <code className="text-primary bg-primary/10 px-1 rounded">go install github.com/loki-bedlam/reposwarm-cli@latest</code>
+          Or build from source: <code className="text-primary bg-primary/10 px-1 rounded">git clone https://github.com/reposwarm/reposwarm-cli.git && cd reposwarm-cli && go build -o reposwarm ./cmd/reposwarm</code>
         </p>
       </section>
 
@@ -235,7 +235,7 @@ export default function ConnectPage() {
             <Key className="h-4 w-4 text-muted-foreground mt-1 shrink-0" />
             <div className="flex-1">
               <div className="text-sm font-medium">API Token</div>
-              <div className="text-xs text-muted-foreground mb-1">Bearer token for authentication. Get this from your admin or Settings.</div>
+              <div className="text-xs text-muted-foreground mb-1">Bearer token for authentication. Generate one below.</div>
               <input
                 type={showToken ? 'text' : 'password'}
                 value={token}

@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { TimelineEvent } from '@/components/TimelineEvent'
 import { ActivityGantt } from '@/components/ActivityGantt'
 import { JsonViewer } from '@/components/JsonViewer'
-import { formatDate, formatDuration } from '@/lib/utils'
+import { formatDate, formatDuration, runDuration, workflowTypeLabel } from '@/lib/utils'
 import { ArrowLeft, StopCircle, CheckCircle2, Circle, Loader2, ExternalLink, AlertTriangle, Filter, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { TriggerModal } from '@/components/TriggerModal'
@@ -17,6 +17,7 @@ import {
   INVESTIGATION_STEPS,
   extractCompletedStepsFromHistory,
 } from '@/lib/investigation-progress'
+import { repoNameFromHistory } from '@/lib/run-repo'
 
 function extractRepoName(workflowId: string): string | null {
   // Format: investigate-single-{repoName}-{timestamp}
@@ -39,9 +40,10 @@ interface InvestigationProgressProps {
 }
 
 function InvestigationProgress({ workflowId, isRunning }: InvestigationProgressProps) {
-  const repoName = extractRepoName(workflowId)
-  const { data: wikiData } = useWikiSections(repoName, isRunning ? 5000 : false)
   const { data: history } = useWorkflowHistory(workflowId, undefined, isRunning ? 5000 : false)
+  // Docs are saved under the run input's repo name; the id is the fallback.
+  const repoName = history ? repoNameFromHistory(history.events) ?? extractRepoName(workflowId) : null
+  const { data: wikiData } = useWikiSections(repoName, isRunning ? 5000 : false)
 
   // Compute completed steps from both wiki and history
   const { completedIds, completedCount, pct, activeStep } = useMemo(() => {
@@ -187,7 +189,8 @@ export default function WorkflowDetailPage() {
   }
 
   const isRunning = workflow.status === 'Running'
-  const isSingleInvestigation = (workflow.type as string) === 'single' || (workflow.type as string) === 'InvestigateSingleRepoWorkflow'
+  const isSingleInvestigation = workflow.type === 'InvestigateSingleRepoWorkflow'
+  const duration = runDuration(workflow)
 
   return (
     <div className="space-y-6">
@@ -209,8 +212,8 @@ export default function WorkflowDetailPage() {
                   STALE
                 </span>
               )}
-              <span className="text-sm text-muted-foreground capitalize">
-                {workflow.type} workflow
+              <span className="text-sm text-muted-foreground">
+                {workflowTypeLabel(workflow.type)} workflow
               </span>
             </div>
           </div>
@@ -248,10 +251,10 @@ export default function WorkflowDetailPage() {
               <p className="font-medium">{formatDate(workflow.closeTime)}</p>
             </div>
           )}
-          {workflow.duration && (
+          {duration !== undefined && (
             <div>
               <p className="text-sm text-muted-foreground">Duration</p>
-              <p className="font-medium">{formatDuration(workflow.duration)}</p>
+              <p className="font-medium">{formatDuration(duration)}</p>
             </div>
           )}
           <div>
