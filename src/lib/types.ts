@@ -58,7 +58,9 @@ export interface InfrastructureData {
 export interface Repository {
   name: string
   url: string
-  source: 'GitHub' | 'CodeCommit'
+  // The API's label for the URL's host (GitHub, GitLab, Bitbucket, AzureDevOps,
+  // CodeCommit, Git) or the caller's own text; read it through sourceOf (lib/source.ts).
+  source?: unknown
   lastAnalyzed?: string
   lastCommit?: string
   enabled: boolean

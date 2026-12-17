@@ -1,0 +1,186 @@
+import { describe, it, expect, vi } from 'vitest'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import TriggersPage from './page'
+
+const mockFetch = global.fetch as ReturnType<typeof vi.fn>
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+// What /v1/repos answered on the last AWS run, after the API labelled rows by host.
+const RUN_ROWS = [
+  ...['is-obj', 'is-obj-scp', 'hostpath'].map(name => ({ name, source: 'GitHub', enabled: true })),
+  ...Array.from({ length: 11 }, (_, i) => ({ name: `git-${i}`, source: 'Git', enabled: true })),
+  { name: 'gl-row', source: 'GitLab', enabled: true },
+]
+
+const LONG = `L${'o'.repeat(500)}ng`
+const ODD_ROWS = [
+  { name: 'gh', source: 'GitHub', enabled: true },
+  { name: 'obj', source: { label: 'GitHub' }, enabled: true },
+  { name: 'arr', source: ['GitHub'], enabled: true },
+  { name: 'nul', source: null, enabled: true },
+  { name: 'missing', enabled: true },
+  { name: 'empty', source: '', enabled: true },
+  { name: 'num', source: 42, enabled: true },
+  { name: 'markup', source: '<img src=x onerror="window.__pwned=1">', enabled: true },
+  { name: 'long', source: LONG, enabled: true },
+  { name: 'bidi', source: 'Git‮baL', enabled: true },
+  { name: 'ctrl', source: 'Gi\u0000t\nea', enabled: true },
+  { name: 'word-all', source: 'all', enabled: true },
+  { name: 'proto', source: '__proto__', enabled: true },
+]
+
+function fakeRepos(rows: unknown[]) {
+  mockFetch.mockImplementation(async (url: string) => {
+    if (url === '/v1/repos') return json({ data: rows })
+    if (url === '/v1/providers') return json({ error: 'down' }, 502)
+    return json({ error: 'not found' }, 404)
+  })
+}
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = render(
+    <QueryClientProvider client={client}>
+      <TriggersPage />
+    </QueryClientProvider>
+  )
+  return { client, view }
+}
+
+// The two source filters: [single repo, custom] (custom shows after Show Options).
+function filterGroups() {
+  return screen.getAllByRole('group', { name: 'Source' })
+}
+function buttonLabels(group: HTMLElement) {
+  return within(group).getAllByRole('button').map(b => b.textContent)
+}
+function singleOptions() {
+  const select = screen.getAllByRole('combobox')[0] as HTMLSelectElement
+  return within(select).getAllByRole('option').slice(1).map(o => (o as HTMLOptionElement).value)
+}
+function customNames() {
+  return screen.queryAllByRole('checkbox').map(c => c.closest('label')!.querySelector('span')!.textContent)
+}
+function sourcesLine() {
+  return screen.getByText('Sources').nextElementSibling!.textContent
+}
+
+describe('Triggers page: every source label the API sends', () => {
+  it('the last AWS run: filter offers each label, Sources counts each', async () => {
+    fakeRepos(RUN_ROWS)
+    renderPage()
+    await waitFor(() => expect(sourcesLine()).toBe('3 GitHub, 1 GitLab, 11 Git'))
+    expect(buttonLabels(filterGroups()[0])).toEqual(['All', 'GitHub', 'GitLab', 'Git'])
+    expect(singleOptions()).toHaveLength(15)
+
+    fireEvent.click(within(filterGroups()[0]).getByRole('button', { name: 'Git' }))
+    expect(singleOptions()).toEqual(RUN_ROWS.filter(r => r.source === 'Git').map(r => r.name))
+    fireEvent.click(within(filterGroups()[0]).getByRole('button', { name: 'GitLab' }))
+    expect(singleOptions()).toEqual(['gl-row'])
+    fireEvent.click(within(filterGroups()[0]).getByRole('button', { name: 'All' }))
+    expect(singleOptions()).toHaveLength(15)
+  })
+
+  it('the custom list filters the same way, on its own', async () => {
+    fakeRepos(RUN_ROWS)
+    renderPage()
+    fireEvent.click(screen.getByText('Show Options'))
+    await waitFor(() => expect(customNames()).toHaveLength(15))
+    const custom = filterGroups()[1]
+    expect(buttonLabels(custom)).toEqual(['All', 'GitHub', 'GitLab', 'Git'])
+    fireEvent.click(within(custom).getByRole('button', { name: 'Git' }))
+    expect(customNames()).toHaveLength(11)
+    expect(singleOptions()).toHaveLength(15) // the single filter did not move
+    fireEvent.click(screen.getByText('Select all'))
+    expect(screen.getByText('11 selected')).toBeInTheDocument()
+  })
+
+  it('every API label is offered and counted when present', async () => {
+    const labels = ['CodeCommit', 'AzureDevOps', 'Bitbucket', 'GitLab', 'GitHub', 'Git', 'Gitea']
+    fakeRepos(labels.map((source, i) => ({ name: `r${i}`, source, enabled: true })))
+    renderPage()
+    await waitFor(() => expect(sourcesLine()).toBe('1 GitHub, 1 GitLab, 1 Bitbucket, 1 AzureDevOps, 1 CodeCommit, 1 Git, 1 Gitea'))
+    expect(buttonLabels(filterGroups()[0])).toEqual(['All', 'GitHub', 'GitLab', 'Bitbucket', 'AzureDevOps', 'CodeCommit', 'Git', 'Gitea'])
+    for (const [i, source] of labels.entries()) {
+      fireEvent.click(within(filterGroups()[0]).getByRole('button', { name: source }))
+      expect(singleOptions()).toEqual([`r${i}`])
+    }
+  })
+
+  it('odd sources: page renders, nothing as HTML, each row found under a label', async () => {
+    fakeRepos(ODD_ROWS)
+    const { view } = renderPage()
+    await waitFor(() => expect(singleOptions()).toHaveLength(ODD_ROWS.length))
+    expect(view.container.querySelector('img')).toBeNull()
+    expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined()
+
+    const group = filterGroups()[0]
+    const shownLong = `L${'o'.repeat(39)}…`
+    expect(buttonLabels(group)).toEqual([
+      'All', 'GitHub', '<img src=x onerror="window.__pwned=1">', 'GitbaL', 'Gitea', shownLong, '__proto__', 'all', 'Unknown',
+    ])
+    expect(sourcesLine()).toBe(`1 GitHub, 1 <img src=x onerror="window.__pwned=1">, 1 GitbaL, 1 Gitea, 1 ${shownLong}, 1 __proto__, 1 all, 6 Unknown`)
+
+    const pick = (name: string) => fireEvent.click(within(filterGroups()[0]).getByRole('button', { name }))
+    pick('Unknown')
+    expect(singleOptions()).toEqual(['obj', 'arr', 'nul', 'missing', 'empty', 'num'])
+    pick('<img src=x onerror="window.__pwned=1">')
+    expect(singleOptions()).toEqual(['markup'])
+    pick(shownLong)
+    expect(singleOptions()).toEqual(['long'])
+    expect(within(filterGroups()[0]).getByRole('button', { name: shownLong })).toHaveAttribute('title', `L${'o'.repeat(299)}…`)
+    pick('GitbaL')
+    expect(singleOptions()).toEqual(['bidi'])
+    pick('Gitea')
+    expect(singleOptions()).toEqual(['ctrl'])
+    pick('__proto__')
+    expect(singleOptions()).toEqual(['proto'])
+    // A row labelled "all" is one label, not every row.
+    pick('all')
+    expect(singleOptions()).toEqual(['word-all'])
+    pick('All')
+    expect(singleOptions()).toHaveLength(ODD_ROWS.length)
+
+    // Row text: the cleaned, cut label, never the raw one.
+    const text = view.container.textContent || ''
+    expect(text).not.toContain('‮')
+    expect(text).not.toContain('\u0000')
+    expect(text).not.toContain(LONG)
+    expect(screen.getAllByRole('combobox')[0]).toHaveTextContent('obj (Unknown)')
+
+    // The custom list shows the same cleaned label under each name.
+    fireEvent.click(screen.getByText('Show Options'))
+    await waitFor(() => expect(customNames()).toHaveLength(ODD_ROWS.length))
+    const labelOf = (name: string) => screen.getAllByRole('checkbox')
+      .map(c => c.closest('label')!.querySelectorAll('span'))
+      .find(spans => spans[0].textContent === name)![1].textContent
+    expect(labelOf('obj')).toBe('Unknown')
+    expect(labelOf('long')).toBe(shownLong)
+    expect(labelOf('bidi')).toBe('GitbaL')
+    expect(view.container.querySelector('img')).toBeNull()
+  })
+
+  it('a picked label that leaves the data shows all again', async () => {
+    fakeRepos(RUN_ROWS)
+    const { client } = renderPage()
+    await waitFor(() => expect(singleOptions()).toHaveLength(15))
+    fireEvent.click(within(filterGroups()[0]).getByRole('button', { name: 'GitLab' }))
+    expect(singleOptions()).toEqual(['gl-row'])
+    act(() => { client.setQueryData(['repos'], RUN_ROWS.filter(r => r.source !== 'GitLab')) })
+    await waitFor(() => expect(singleOptions()).toHaveLength(14))
+    const group = filterGroups()[0]
+    expect(buttonLabels(group)).toEqual(['All', 'GitHub', 'Git'])
+    expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('no rows: Sources reads None', async () => {
+    fakeRepos([])
+    renderPage()
+    await waitFor(() => expect(sourcesLine()).toBe('None'))
+    expect(buttonLabels(filterGroups()[0])).toEqual(['All'])
+  })
+})

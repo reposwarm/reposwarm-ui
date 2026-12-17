@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
+import * as route from './route'
 import { DELETE, GET, PATCH, POST, PUT } from './route'
+// The HEAD handler Next builds for this route (it has no HEAD export): the GET
+// export, called with method HEAD. Taken from Next itself, not re-written here.
+import { autoImplementMethods } from 'next/dist/server/route-modules/app-route/helpers/auto-implement-methods'
 
 // route.ts reads REPOSWARM_API_URL when it loads, so set it before the import runs.
 vi.hoisted(() => { process.env.REPOSWARM_API_URL = 'http://api.internal:3000' })
@@ -28,7 +32,8 @@ afterEach(() => {
   delete process.env.API_BEARER_TOKEN
 })
 
-const HANDLERS = { GET, POST, PUT, PATCH, DELETE }
+const HEAD = autoImplementMethods(route as Parameters<typeof autoImplementMethods>[0]).HEAD
+const HANDLERS = { GET, HEAD, POST, PUT, PATCH, DELETE }
 
 // Next hands the handler the catch-all segments already percent-decoded once.
 function decodedSegments(rawPath: string): string[] {
@@ -39,7 +44,7 @@ async function call(method: keyof typeof HANDLERS, rawPath: string, headers: Rec
   const req = new NextRequest(`${UI}/v1/${rawPath}${query}`, {
     method,
     headers: { host: 'ui.local:3000', ...headers },
-    body: method === 'GET' ? undefined : '{}',
+    body: method === 'GET' || method === 'HEAD' ? undefined : '{}',
   })
   return HANDLERS[method](req, { params: Promise.resolve({ path: decodedSegments(rawPath) }) })
 }
@@ -378,5 +383,61 @@ describe('/v1 proxy: wiki repo names with / or % (R6-1)', () => {
     const res = await call('GET', `wiki/${seg}/raw`)
     expect(res.status).toBe(status)
     expect(performance.now() - t).toBeLessThan(500)
+  })
+})
+
+describe('/v1 proxy: HEAD on the wiki routes', () => {
+  it('Next answers HEAD with the GET handler (no HEAD export of our own)', () => {
+    expect('HEAD' in route).toBe(false)
+    expect(HEAD).toBe(GET)
+  })
+
+  it.each([
+    ['owner/repo', 'jonschlinkert/is-odd'],
+    ['URL name', 'https://github.com/o/r'],
+    ['% name', 'git.sr.ht~%7Euser~repo'],
+    ['plain name', 'is-odd'],
+  ])('%s: HEAD on list, raw and section goes up as HEAD, one segment, no body', async (_label, name) => {
+    const seg = encodeURIComponent(name)
+    for (const tail of ['', '/raw', '/hl_overview']) {
+      const res = await call('HEAD', `wiki/${seg}${tail}`)
+      expect(res.status).toBe(200)
+    }
+    expect(calls).toHaveLength(3)
+    for (const [i, tail] of [[0, []], [1, ['raw']], [2, ['hl_overview']]] as const) {
+      expect(calls[i].init.method).toBe('HEAD')
+      expect(calls[i].init.body).toBeUndefined()
+      expect(upstreamPath(i).split('/').slice(1)).toEqual(['v1', 'wiki', seg, ...tail])
+      expect(sentHeaders(i).get('authorization')).toBe(`Bearer ${FAKE_TOKEN}`)
+    }
+  })
+
+  it('HEAD from another site is a read, not refused as a write', async () => {
+    const res = await call('HEAD', 'wiki/a%2Fb/raw', { 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' })
+    expect(res.status).toBe(200)
+    expect(calls).toHaveLength(1)
+  })
+
+  it.each([
+    ['..%2F..%2Fadmin'],
+    ['a%2F..%2Fb'],
+    ['%252e%252e'],
+    ['a%5Cb'],
+    ['a%00b'],
+    [''],
+  ])('HEAD wiki name %s → 400, no upstream call', async (seg) => {
+    for (const tail of ['', '/raw', '/hl_overview']) {
+      expect((await call('HEAD', `wiki/${seg}${tail}`)).status).toBe(400)
+    }
+    expect(calls).toHaveLength(0)
+  })
+
+  it.each([
+    ['section segment', 'wiki/r/a%2Fb'],
+    ['4 segments', 'wiki/a%2Fb/raw/x'],
+    ['other route', 'repos/a%2Fb'],
+  ])('HEAD keeps / refused outside the wiki repo name: %s', async (_label, rawPath) => {
+    expect((await call('HEAD', rawPath)).status).toBe(400)
+    expect(calls).toHaveLength(0)
   })
 })

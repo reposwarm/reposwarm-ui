@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Repository, WorkflowExecution } from '@/lib/types'
 import { formatDate } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { shownSource, sourceOf } from '@/lib/source'
 
 interface RepoCardProps {
   repo: Repository
@@ -68,7 +69,7 @@ export function RepoCard({ repo, onToggle, onDelete, onTrigger, onCancelWorkflow
           </div>
           <div className="min-w-0">
             <h3 className="font-semibold truncate">{repo.name}</h3>
-            <p className="text-sm text-muted-foreground">{repo.source}</p>
+            <p className="text-sm text-muted-foreground truncate">{shownSource(sourceOf(repo.source))}</p>
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
