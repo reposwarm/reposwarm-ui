@@ -34,6 +34,14 @@ describe('Settings: Connected Workers', () => {
     ['healthy', { connected: true, count: 2, status: 'healthy' }, 'Healthy, 2 connected'],
     ['stopped', { connected: false, count: 0, status: 'stopped' }, 'Stopped, 0 connected'],
     ['unknown', { connected: false, count: null, status: 'unknown' }, 'Unknown'],
+    // An API built before worker.status existed sends connected and count only.
+    ['no status word, count 2', { connected: true, count: 2 }, '2 connected'],
+    ['no status word, count 0', { connected: false, count: 0 }, '0 connected'],
+    ['no status word, count null', { connected: false, count: null }, 'Unknown'],
+    // A word this UI does not know must not read as Stopped.
+    ['a status word the UI does not know, count 2', { connected: true, count: 2, status: 'degraded' }, '2 connected'],
+    ['a status word the UI does not know, count 0', { connected: false, count: 0, status: 'degraded' }, '0 connected'],
+    ['a status word the UI does not know, count null', { connected: false, count: null, status: 'degraded' }, 'Unknown'],
   ])('%s', async (_case, worker, text) => {
     expect(await connectedWorkers(worker)).toBe(text)
   })
