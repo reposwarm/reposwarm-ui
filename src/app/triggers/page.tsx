@@ -85,8 +85,7 @@ export default function TriggersPage() {
 
     await triggerSingle.mutateAsync({
       repoName: selectedRepo,
-      ...(model ? { model } : {}),
-      chunkSize: parseInt(customChunkSize)
+      ...(model ? { model } : {})
     })
     setSelectedRepo('')
   }
@@ -97,7 +96,8 @@ export default function TriggersPage() {
       toast('Discovering repos first...')
       await discover.mutateAsync({})
     }
-    await triggerDaily.mutateAsync(undefined)
+    // Only this run, the batch of all repos, uses the chunk size.
+    await triggerDaily.mutateAsync({ chunkSize: parseInt(customChunkSize) })
     setShowDailyModal(false)
   }
 
@@ -109,8 +109,7 @@ export default function TriggersPage() {
 
     await triggerDaily.mutateAsync({
       repos: selectedRepos,
-      ...(model ? { model } : {}),
-      chunkSize: parseInt(customChunkSize)
+      ...(model ? { model } : {})
     })
     setSelectedRepos([])
   }
@@ -406,9 +405,12 @@ export default function TriggersPage() {
                   value={customChunkSize}
                   onChange={(e) => setCustomChunkSize(e.target.value)}
                   min="1"
-                  max="50"
+                  max="20"
                   className="w-full px-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Used by the daily run only: how many repos it investigates at a time.
+                </p>
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Model</label>
