@@ -42,6 +42,7 @@ REPOSWARM_API_URL=http://api:3000
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `REPOSWARM_API_URL` | `http://api:3000` | URL of the RepoSwarm API server. Used to proxy `/v1/*` requests from the UI to the API in Docker Compose setups. |
+| `API_BEARER_TOKEN` | unset | Bearer token for the API server. The `/v1` proxy adds it to a request that has no `Authorization` header. |
 
 ### Installation
 
