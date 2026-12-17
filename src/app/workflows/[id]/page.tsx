@@ -168,7 +168,7 @@ export default function WorkflowDetailPage() {
       toast.success('Workflow terminated successfully')
       setShowTerminateModal(false)
     } catch (error) {
-      toast.error('Failed to terminate workflow')
+      toast.error(`Failed to terminate workflow: ${(error as Error).message}`)
     }
   }
 
