@@ -199,7 +199,7 @@ export default function TriggersPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <p className="text-sm text-muted-foreground">Current Schedule</p>
-            <p className="font-medium">Every 6 hours</p>
+            <p className="font-medium">Every 24 hours</p>
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Tracked Repos</p>
