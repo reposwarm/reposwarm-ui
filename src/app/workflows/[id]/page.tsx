@@ -1,6 +1,9 @@
 'use client'
 
 import { useParams, useRouter } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
+import { apiFetchJson } from '@/lib/api'
+import { SystemHealth } from '@/lib/types'
 import { useWorkflow, useWorkflowHistory, useTerminateWorkflow } from '@/hooks/useWorkflows'
 import { useWikiSections } from '@/hooks/useWiki'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -154,6 +157,12 @@ export default function WorkflowDetailPage() {
   const { data: workflow, isLoading: workflowLoading } = useWorkflow(workflowId)
   const { data: history, isLoading: historyLoading } = useWorkflowHistory(workflowId)
   const terminateWorkflow = useTerminateWorkflow()
+  // The Temporal UI link needs the namespace the API uses.
+  const { data: health } = useQuery<SystemHealth>({
+    queryKey: ['health'],
+    queryFn: () => apiFetchJson<SystemHealth>('/health')
+  })
+  const namespace = health?.temporal?.namespace || 'default'
 
   const handleTerminate = async () => {
     try {
@@ -223,7 +232,8 @@ export default function WorkflowDetailPage() {
             </button>
           )}
           <a
-            href={`http://${typeof window !== 'undefined' ? window.location.hostname : 'localhost'}:8233/namespaces/default/workflows/${encodeURIComponent(workflow.workflowId)}/${encodeURIComponent(workflow.runId)}`}
+            href={`http://${typeof window !== 'undefined' ? window.location.hostname : 'localhost'}:8233/namespaces/${encodeURIComponent(namespace)}/workflows/${encodeURIComponent(workflow.workflowId)}/${encodeURIComponent(workflow.runId)}`}
+            title="Opens Temporal's own UI on this host, port 8233 (a local install)"
             target="_blank"
             rel="noopener noreferrer"
             className="px-4 py-2 bg-accent text-muted-foreground rounded-lg hover:bg-accent/80 hover:text-accent-foreground transition-colors flex items-center gap-2 text-sm"
