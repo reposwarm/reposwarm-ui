@@ -1,15 +1,15 @@
 export type WorkflowStatus = 'Running' | 'Completed' | 'Failed' | 'Terminated' | 'TimedOut' | 'Canceled'
-export type WorkflowType = 'single' | 'multi' | 'daily'
+// Temporal's workflow type names: the API sends them as they are.
+export type WorkflowType = 'InvestigateSingleRepoWorkflow' | 'InvestigateReposWorkflow'
 
 export interface WorkflowExecution {
   workflowId: string
   runId: string
-  type: WorkflowType
+  // A WorkflowType, or the name of any other workflow in the namespace.
+  type: string
   status: WorkflowStatus
   startTime: string
   closeTime?: string
-  duration?: number
-  repoCount?: number
   taskQueueName: string
   input?: any
   result?: any

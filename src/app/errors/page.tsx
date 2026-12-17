@@ -21,8 +21,8 @@ function extractRepoName(workflowId: string): string {
     }
     return name
   }
-  // Format: investigate-multi-{timestamp}
-  if (workflowId.startsWith('investigate-multi-')) {
+  // Format: investigate-daily-{timestamp}
+  if (workflowId.startsWith('investigate-daily-')) {
     return '(multi-repo)'
   }
   return workflowId

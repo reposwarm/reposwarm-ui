@@ -4,7 +4,6 @@ import { apiFetchJson } from '@/lib/api'
 export interface WikiSection {
   id: string
   label: string
-  timestamp: number
   createdAt: string
 }
 
@@ -18,9 +17,6 @@ export interface WikiContent {
   repo: string
   section: string
   content: string
-  createdAt: string
-  timestamp: number
-  referenceKey: string
 }
 
 export function useWikiIndex(repo: string) {

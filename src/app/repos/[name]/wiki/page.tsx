@@ -73,6 +73,8 @@ export default function WikiPage({ params }: { params: Promise<{ name: string }>
 
   const { data: index, isLoading: indexLoading } = useWikiIndex(repoName)
   const { data: content, isLoading: contentLoading } = useWikiSection(repoName, activeSection)
+  // The date is in the section list; a section answer holds only its text.
+  const updatedAt = index?.sections.find(s => s.id === activeSection)?.createdAt
 
   // Auto-select first section
   useEffect(() => {
@@ -194,10 +196,10 @@ export default function WikiPage({ params }: { params: Promise<{ name: string }>
             </div>
           ) : content?.content ? (
             <div className="p-4 lg:p-8">
-              {content.createdAt && (
+              {updatedAt && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground mb-4 pb-4 border-b border-border">
                   <Clock className="h-3 w-3" />
-                  <span>Last updated: {new Date(content.createdAt).toLocaleString()}</span>
+                  <span>Last updated: {new Date(updatedAt).toLocaleString()}</span>
                 </div>
               )}
               <article className="prose prose-invert prose-sm lg:prose-base max-w-none
