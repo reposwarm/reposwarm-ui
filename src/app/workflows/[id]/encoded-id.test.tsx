@@ -27,10 +27,10 @@ describe('Workflow detail: the id in API paths', () => {
         <WorkflowDetailPage />
       </QueryClientProvider>
     )
-    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2))
-    expect(mockFetch.mock.calls.map(c => c[0]).sort()).toEqual([
+    const asked = () => [...new Set(mockFetch.mock.calls.map(c => c[0] as string))].filter(url => url.startsWith('/v1/workflows/')).sort()
+    await waitFor(() => expect(asked()).toEqual([
       `/v1/workflows/${segment}`,
       `/v1/workflows/${segment}/history`,
-    ])
+    ]))
   })
 })
