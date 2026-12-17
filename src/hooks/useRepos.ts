@@ -38,12 +38,9 @@ export function useDeleteRepo() {
 }
 
 export interface DiscoverResult {
-  success: boolean
   discovered: number
   added: number
   skipped: number
-  total: number
-  repositories: string[]
 }
 
 export function useDiscoverRepos() {
