@@ -93,7 +93,8 @@ export interface SystemHealth {
     connected: boolean
     // null when the status is unknown
     count: number | null
-    status: 'healthy' | 'stopped' | 'unknown'
+    // 'healthy', 'stopped' or 'unknown'; absent from an API built before 2026-12-16
+    status?: string
   }
   dynamodb?: {
     connected: boolean
