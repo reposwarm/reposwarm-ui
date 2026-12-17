@@ -16,7 +16,9 @@ describe('sourceOf: the label pages filter and count by', () => {
     ['NUL and newline taken out', 'Git\u0000La\nb', 'GitLab'],
     ['DEL and C1 taken out', 'Git\u007f\u0085Hub', 'GitHub'],
     ['bidi override taken out', '‮GitLab‬', 'GitLab'],
-    ['zero-width taken out', 'Git​Lab﻿', 'GitLab'],
+    ['zero-width space and BOM taken out', 'Git\u200bLab\ufeff', 'GitLab'],
+    ['zero-width joiner kept (emoji)', '👨\u200d👩\u200d👧', '👨\u200d👩\u200d👧'],
+    ['zero-width non-joiner kept (scripts)', 'می\u200cخواهم', 'می\u200cخواهم'],
     ['line separators taken out', 'Git Lab ', 'GitLab'],
   ])('%s', (_label, given, label) => {
     expect(sourceOf(given)).toBe(label)
@@ -48,6 +50,24 @@ describe('shownSource: cut to fit', () => {
   })
   it('never splits a character in two', () => {
     expect(shownSource('😀'.repeat(50))).toBe(`${'😀'.repeat(40)}…`)
+  })
+  it.each([
+    ['a flag', '🇺🇸'],
+    ['a skin tone', '👍🏽'],
+    ['an accent made of two code points', 'e\u0301'],
+    ['a joined family', '👨\u200d👩\u200d👧'],
+  ])('never cuts %s in half', (_label, g) => {
+    expect(shownSource(`${'a'.repeat(39)}${g}x`)).toBe(`${'a'.repeat(39)}${g}…`)
+    expect(shownSource(`${'a'.repeat(39)}${g}`)).toBe(`${'a'.repeat(39)}${g}`)
+  })
+  it('a 5 MB label is cut quickly', () => {
+    const big = 'b'.repeat(5_000_000)
+    const t = performance.now()
+    for (let i = 0; i < 20; i++) expect(shownSource(big)).toBe(`${'b'.repeat(40)}…`)
+    expect(performance.now() - t).toBeLessThan(200)
+  })
+  it('a label of few, heavy characters is still cut', () => {
+    expect(shownSource(`a${'\u0301'.repeat(10000)}`).endsWith('…')).toBe(true)
   })
   it('takes its own limit', () => {
     expect(shownSource('x'.repeat(301), 300)).toBe(`${'x'.repeat(300)}…`)

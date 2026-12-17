@@ -13,20 +13,36 @@ export const UNKNOWN_SOURCE = 'Unknown'
 const MAX_SHOWN = 40
 
 /**
- * The label a page filters and counts by: the text with control and
- * invisible format characters (bidi overrides, zero-width) taken out and the
- * ends trimmed, or UNKNOWN_SOURCE when nothing is left or it is not text.
+ * The label a page filters and counts by: the text with control characters,
+ * line/paragraph separators and invisible format characters (bidi overrides,
+ * zero-width space) taken out and the ends trimmed, or UNKNOWN_SOURCE when
+ * nothing is left or it is not text. The zero-width joiner and non-joiner
+ * stay: emoji and some scripts need them.
  */
 export function sourceOf(source: unknown): string {
   if (typeof source !== 'string') return UNKNOWN_SOURCE
-  const clean = source.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim()
+  const clean = source.replace(/(?![\u200c\u200d])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim()
   return clean || UNKNOWN_SOURCE
 }
 
-/** A label cut to fit a button or a line (whole characters, with "…"). */
+// Only this much of a label is looked at to cut it, so a huge label stays quick.
+const CUT_WINDOW = 4096
+
+/**
+ * A label cut to `max` visible characters (grapheme clusters: a flag or an
+ * accented letter is never split), with "…".
+ */
 export function shownSource(label: string, max = MAX_SHOWN): string {
-  const chars = Array.from(label)
-  return chars.length > max ? `${chars.slice(0, max).join('')}…` : label
+  if (label.length <= max) return label
+  const head = label.slice(0, CUT_WINDOW)
+  const parts: string[] = []
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(head)) {
+    if (parts.length === max) return `${parts.join('')}…`
+    parts.push(segment)
+  }
+  // shortcut: a label whose first 4096 code units hold <= max graphemes (e.g. heavy
+  // combining marks) is cut at the window; nobody names a host that way.
+  return head.length < label.length ? `${parts.join('')}…` : label
 }
 
 /**

@@ -121,7 +121,7 @@ describe('Triggers page: every source label the API sends', () => {
     const group = filterGroups()[0]
     const shownLong = `L${'o'.repeat(39)}…`
     expect(buttonLabels(group)).toEqual([
-      'All', 'GitHub', '<img src=x onerror="window.__pwned=1">', 'GitbaL', 'Gitea', shownLong, '__proto__', 'all', 'Unknown',
+      'All', 'GitHub', '<img src=x onerror="window.__pwned=1">', 'GitbaL', 'Gitea', shownLong, '__proto__', '“all”', 'Unknown',
     ])
     expect(sourcesLine()).toBe(`1 GitHub, 1 <img src=x onerror="window.__pwned=1">, 1 GitbaL, 1 Gitea, 1 ${shownLong}, 1 __proto__, 1 all, 6 Unknown`)
 
@@ -140,7 +140,7 @@ describe('Triggers page: every source label the API sends', () => {
     pick('__proto__')
     expect(singleOptions()).toEqual(['proto'])
     // A row labelled "all" is one label, not every row.
-    pick('all')
+    pick('“all”')
     expect(singleOptions()).toEqual(['word-all'])
     pick('All')
     expect(singleOptions()).toHaveLength(ODD_ROWS.length)
@@ -175,6 +175,43 @@ describe('Triggers page: every source label the API sends', () => {
     const group = filterGroups()[0]
     expect(buttonLabels(group)).toEqual(['All', 'GitHub', 'Git'])
     expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    // The label comes back: the old pick does not come back with it.
+    act(() => { client.setQueryData(['repos'], RUN_ROWS) })
+    await waitFor(() => expect(buttonLabels(filterGroups()[0])).toEqual(['All', 'GitHub', 'GitLab', 'Git']))
+    expect(singleOptions()).toHaveLength(15)
+    expect(within(filterGroups()[0]).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('a label "All" gets its own, quoted button', async () => {
+    fakeRepos([{ name: 'a', source: 'All', enabled: true }, { name: 'g', source: 'GitHub', enabled: true }])
+    renderPage()
+    await waitFor(() => expect(buttonLabels(filterGroups()[0])).toEqual(['All', 'GitHub', '“All”']))
+    fireEvent.click(within(filterGroups()[0]).getByRole('button', { name: '“All”' }))
+    expect(singleOptions()).toEqual(['a'])
+  })
+
+  it('the pressed button keeps keyboard focus (buttons are not rebuilt)', async () => {
+    fakeRepos(RUN_ROWS)
+    renderPage()
+    await waitFor(() => expect(buttonLabels(filterGroups()[0])).toContain('GitLab'))
+    const btn = within(filterGroups()[0]).getByRole('button', { name: 'GitLab' })
+    btn.focus()
+    fireEvent.click(btn)
+    await waitFor(() => expect(singleOptions()).toEqual(['gl-row']))
+    expect(btn.isConnected).toBe(true)
+    expect(document.activeElement).toBe(btn)
+    expect(btn).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('a 5 MB label: typing in the name search stays quick', async () => {
+    fakeRepos([...RUN_ROWS, { name: 'huge', source: 'H'.repeat(5_000_000), enabled: true }])
+    renderPage()
+    await waitFor(() => expect(singleOptions()).toHaveLength(16))
+    const search = screen.getByPlaceholderText('Filter by name...')
+    const t = performance.now()
+    for (const value of ['g', 'gi', 'git', 'git-', 'git-1']) fireEvent.change(search, { target: { value } })
+    await waitFor(() => expect(singleOptions()).toEqual(['git-1', 'git-10']))
+    expect(performance.now() - t).toBeLessThan(1500)
   })
 
   it('no rows: Sources reads None', async () => {

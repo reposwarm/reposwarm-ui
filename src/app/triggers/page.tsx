@@ -47,6 +47,11 @@ export default function TriggersPage() {
   const present = (filter: SourceFilter) => (filter !== null && sources.some(([s]) => s === filter) ? filter : null)
   const activeSource = present(sourceFilter)
   const activeCustomSource = present(customSourceFilter)
+  // Forget a pick once its label is gone, so it does not come back by itself.
+  useEffect(() => {
+    if (repos && sourceFilter !== null && activeSource === null) setSourceFilter(null)
+    if (repos && customSourceFilter !== null && activeCustomSource === null) setCustomSourceFilter(null)
+  }, [repos, sourceFilter, activeSource, customSourceFilter, activeCustomSource])
 
   // Filter repos for single trigger dropdown
   const filteredRepos = useMemo(() => {
@@ -131,7 +136,10 @@ export default function TriggersPage() {
     setSelectedRepos(prev => prev.filter(name => !visibleNames.has(name)))
   }
 
-  const SourceFilterButtons = ({
+  // Called as a function, not rendered as <SourceFilterButtons />: a component
+  // made inside the page is a new type each render, so React would rebuild the
+  // buttons on every click and the pressed button would lose keyboard focus.
+  const sourceFilterButtons = ({
     value,
     onChange
   }: {
@@ -152,7 +160,7 @@ export default function TriggersPage() {
               : 'bg-background text-muted-foreground hover:bg-accent'
           }`}
         >
-          {s === null ? 'All' : shownSource(s)}
+          {s === null ? 'All' : s.toLowerCase() === 'all' ? `“${shownSource(s)}”` : shownSource(s)}
         </button>
       ))}
     </div>
@@ -239,7 +247,7 @@ export default function TriggersPage() {
                   </button>
                 )}
               </div>
-              <SourceFilterButtons value={activeSource} onChange={setSourceFilter} />
+              {sourceFilterButtons({ value: activeSource, onChange: setSourceFilter })}
             </div>
 
             {/* Repo dropdown */}
@@ -348,7 +356,7 @@ export default function TriggersPage() {
                     </button>
                   )}
                 </div>
-                <SourceFilterButtons value={activeCustomSource} onChange={setCustomSourceFilter} />
+                {sourceFilterButtons({ value: activeCustomSource, onChange: setCustomSourceFilter })}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
