@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useWorkflows } from '@/hooks/useWorkflows'
 import { useWikiSections } from '@/hooks/useWiki'
 import { StatusBadge } from '@/components/StatusBadge'
-import { formatDate, formatDuration } from '@/lib/utils'
+import { formatDate, formatDuration, runDuration, workflowTypeLabel, WORKFLOW_TYPE_LABELS } from '@/lib/utils'
 import { WorkflowExecution } from '@/lib/types'
 import { Filter, BookOpen, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
@@ -117,9 +117,9 @@ export default function WorkflowsPage() {
               className="px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="all">All</option>
-              <option value="single">Single Repo</option>
-              <option value="multi">Multi Repo</option>
-              <option value="daily">Daily</option>
+              {Object.entries(WORKFLOW_TYPE_LABELS).map(([type, label]) => (
+                <option key={type} value={type}>{label}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -142,7 +142,8 @@ export default function WorkflowsPage() {
             const isRunning = wf.status.toLowerCase() === 'running'
             const isFailed = wf.status.toLowerCase() === 'failed'
             const isTerminated = wf.status.toLowerCase() === 'terminated'
-            const isSingle = (wf.type as string) === 'single' || (wf.type as string) === 'InvestigateSingleRepoWorkflow'
+            const isSingle = wf.type === 'InvestigateSingleRepoWorkflow'
+            const duration = runDuration(wf)
 
             return (
               <div
@@ -178,10 +179,10 @@ export default function WorkflowsPage() {
                         )}
                       </div>
                       <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
-                        <span className="capitalize">{wf.type} repo</span>
+                        <span>{workflowTypeLabel(wf.type)}</span>
                         {isRunning && <span>started {wf.startedAgo}</span>}
                         {!isRunning && <span>{formatDate(wf.startTime)}</span>}
-                        {wf.duration && <span>{formatDuration(wf.duration)}</span>}
+                        {duration !== undefined && <span>{formatDuration(duration)}</span>}
                       </div>
 
                       {/* Compact progress bar for single-repo investigation workflows */}

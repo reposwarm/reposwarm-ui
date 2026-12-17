@@ -25,8 +25,8 @@ export function useWorkflow(workflowId: string, runId?: string) {
   return useQuery<WorkflowExecution>({
     queryKey: ['workflow', workflowId, runId],
     queryFn: () => {
-      const params = runId ? `?runId=${runId}` : ''
-      return apiFetchJson<WorkflowExecution>(`/workflows/${workflowId}${params}`)
+      const params = runId ? `?runId=${encodeURIComponent(runId)}` : ''
+      return apiFetchJson<WorkflowExecution>(`/workflows/${encodeURIComponent(workflowId)}${params}`)
     },
     enabled: !!workflowId
   })
@@ -36,8 +36,8 @@ export function useWorkflowHistory(workflowId: string, runId?: string, refetchIn
   return useQuery<WorkflowHistory>({
     queryKey: ['workflow-history', workflowId, runId],
     queryFn: () => {
-      const params = runId ? `?runId=${runId}` : ''
-      return apiFetchJson<WorkflowHistory>(`/workflows/${workflowId}/history${params}`)
+      const params = runId ? `?runId=${encodeURIComponent(runId)}` : ''
+      return apiFetchJson<WorkflowHistory>(`/workflows/${encodeURIComponent(workflowId)}/history${params}`)
     },
     enabled: !!workflowId,
     refetchInterval: refetchInterval ?? false,
@@ -51,7 +51,7 @@ export function useTerminateWorkflow() {
       workflowId: string
       runId?: string
       reason?: string
-    }) => apiFetchJson(`/workflows/${workflowId}/terminate`, {
+    }) => apiFetchJson(`/workflows/${encodeURIComponent(workflowId)}/terminate`, {
       method: 'POST',
       body: JSON.stringify({ runId, reason })
     }),
