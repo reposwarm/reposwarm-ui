@@ -36,18 +36,7 @@ ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-# Environment variables (can be overridden at runtime)
-ENV TEMPORAL_HTTP_URL=http://temporal-alb-internal:8233
-ENV TEMPORAL_NAMESPACE=default
-ENV TEMPORAL_TASK_QUEUE=investigate-task-queue
-ENV AWS_REGION=us-east-1
-ENV DYNAMODB_CACHE_TABLE=reposwarm-cache
-ENV CODECOMMIT_ENABLED=true
-ENV CHUNK_SIZE=10
-ENV SLEEP_DURATION=2000
-ENV PARALLEL_LIMIT=3
-ENV TOKEN_LIMIT=200000
-ENV SCHEDULE_EXPRESSION="rate(6 hours)"
+# REPOSWARM_API_URL and API_BEARER_TOKEN are read at runtime; set them on the container.
 
 # Change ownership
 RUN chown -R nextjs:nodejs /app
