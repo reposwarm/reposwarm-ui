@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Settings, Cpu, GitBranch, Users, ExternalLink } from 'lucide-react'
 import { RepoSwarmConfig, SystemHealth } from '@/lib/types'
 import { apiFetchJson } from '@/lib/api'
+import { workerSummary } from '@/lib/health'
 import { DEFAULT_MODEL_ID } from '@/lib/models'
 
 export default function SettingsPage() {
@@ -69,7 +70,7 @@ export default function SettingsPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">Connected Workers</label>
-            <div className="px-4 py-2 bg-background border border-border rounded-lg">{health?.worker?.count || 0} active</div>
+            <div className="px-4 py-2 bg-background border border-border rounded-lg">{workerSummary(health?.worker)}</div>
           </div>
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">Task Queue</label>
