@@ -68,7 +68,7 @@ npm start
 
 ## Docker
 
-Pre-built images are published on every push to `main`:
+Pre-built images are published on every push to `main` that changes code (a change to docs alone publishes nothing):
 
 ```bash
 docker pull ghcr.io/reposwarm/ui:latest
@@ -141,4 +141,4 @@ MIT
 | [reposwarm-cli](https://github.com/reposwarm/reposwarm-cli) | — (binary install) |
 | [reposwarm-askbox](https://github.com/reposwarm/reposwarm-askbox) | `ghcr.io/reposwarm/askbox:latest` |
 
-All Docker images are multi-arch (`linux/amd64` + `linux/arm64`), published automatically on every push to `main`.
+All Docker images are multi-arch (`linux/amd64` + `linux/arm64`), published automatically on every push to `main` that changes code (a change to docs alone publishes nothing).
