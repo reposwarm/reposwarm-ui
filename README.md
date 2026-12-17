@@ -27,7 +27,7 @@ RepoSwarm UI is a Next.js dashboard for managing and monitoring the AI-powered m
 
 ### Prerequisites
 
-- Node.js 22+
+- Node.js 24
 - npm or yarn
 - A running RepoSwarm API server
 
