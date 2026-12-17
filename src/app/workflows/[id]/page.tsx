@@ -148,7 +148,8 @@ function InvestigationProgress({ workflowId, isRunning }: InvestigationProgressP
 export default function WorkflowDetailPage() {
   const params = useParams()
   const router = useRouter()
-  const workflowId = params.id as string
+  // Next gives the route segment still percent-encoded; the hooks encode it again for the API path.
+  const workflowId = decodeURIComponent(params.id as string)
   const [showTerminateModal, setShowTerminateModal] = useState(false)
   const [showStackTrace, setShowStackTrace] = useState(false)
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
