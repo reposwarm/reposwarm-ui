@@ -198,7 +198,7 @@ export default function TriggersPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <p className="text-sm text-muted-foreground">Current Schedule</p>
-            <p className="font-medium">Every 6 hours</p>
+            <p className="font-medium">Every 24 hours</p>
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Tracked Repos</p>
@@ -297,7 +297,7 @@ export default function TriggersPage() {
             <p className="text-sm text-muted-foreground">
               {enabledRepoCount > 0
                 ? `Run investigation on all ${enabledRepoCount} enabled repositories`
-                : 'No repos configured yet — will auto-discover from CodeCommit first'}
+                : 'No repos configured yet — will auto-discover from your git provider first'}
             </p>
             <button
               onClick={() => setShowDailyModal(true)}
@@ -452,7 +452,7 @@ export default function TriggersPage() {
         description={
           enabledRepoCount > 0
             ? `This will trigger investigation on all ${enabledRepoCount} enabled repositories. Continue?`
-            : 'No repos configured yet. This will auto-discover all CodeCommit repositories and run investigation on them. Continue?'
+            : 'No repos configured yet. This will auto-discover all repositories from your git provider and run investigation on them. Continue?'
         }
         confirmText={enabledRepoCount > 0 ? 'Run Investigation' : 'Discover & Run'}
         isLoading={triggerDaily.isPending || discover.isPending}

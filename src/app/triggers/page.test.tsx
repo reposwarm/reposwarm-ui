@@ -158,3 +158,21 @@ describe('modelChoicesFromBundle', () => {
     expect(c).toEqual({ options: [{ alias: 'opus', id: 'claude-opus-5-5' }], defaultId: 'claude-opus-5-5' })
   })
 })
+
+// Discovery picks the provider from the tokens the API has (GitHub, GitLab,
+// Azure DevOps, Bitbucket, else CodeCommit): reposwarm-api src/routes/repos.ts:121-128.
+describe('Triggers page with no repos', () => {
+  it('does not promise CodeCommit: discovery uses the configured git provider', async () => {
+    mockFetch.mockImplementation(async (url: string) =>
+      url === '/v1/repos' ? json({ data: [] }) : json({ error: 'not found' }, 404))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TriggersPage />
+      </QueryClientProvider>
+    )
+    expect(await screen.findByText(/will auto-discover from your git provider first/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Discover & Run All'))
+    expect(await screen.findByText(/auto-discover all repositories from your git provider/)).toBeInTheDocument()
+    expect(screen.queryByText(/CodeCommit/)).toBeNull()
+  })
+})
