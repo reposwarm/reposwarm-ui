@@ -11,6 +11,7 @@ import { formatDate, formatDuration, runDuration, workflowTypeLabel } from '@/li
 import { useTriggerDaily } from '@/hooks/useTrigger'
 import { useRouter } from 'next/navigation'
 import { DashboardStats, SystemHealth, WorkflowExecution, Repository } from '@/lib/types'
+import { workerSummary } from '@/lib/health'
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -177,7 +178,7 @@ export default function DashboardPage() {
             <div>
               <p className="font-medium">Workers</p>
               <p className="text-sm text-muted-foreground">
-                {health?.worker?.count || 0} connected
+                {workerSummary(health?.worker)}
               </p>
             </div>
           </div>
@@ -187,6 +188,7 @@ export default function DashboardPage() {
               <p className="font-medium">API Status</p>
               <p className="text-sm text-muted-foreground capitalize">
                 {health?.api || 'Unknown'}
+                {health?.dynamodb?.connected === false && ' (DynamoDB not connected)'}
               </p>
             </div>
           </div>

@@ -91,7 +91,13 @@ export interface SystemHealth {
   }
   worker: {
     connected: boolean
-    count: number
+    // null when the status is unknown
+    count: number | null
+    // 'healthy', 'stopped' or 'unknown'; absent from an API built before 2026-12-16
+    status?: string
+  }
+  dynamodb?: {
+    connected: boolean
   }
   api: 'healthy' | 'degraded' | 'error'
 }
