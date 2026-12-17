@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { WorkflowType } from '@/lib/types'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -10,6 +11,23 @@ export function formatDuration(ms: number): string {
   if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`
   if (ms < 3600000) return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`
   return `${Math.floor(ms / 3600000)}h ${Math.floor((ms % 3600000) / 60000)}m`
+}
+
+/** How long a closed run took, in ms. Undefined while it runs: the API sends no duration. */
+export function runDuration(run: { startTime: string; closeTime?: string }): number | undefined {
+  if (!run.closeTime) return undefined
+  const ms = new Date(run.closeTime).getTime() - new Date(run.startTime).getTime()
+  return ms >= 0 ? ms : undefined
+}
+
+export const WORKFLOW_TYPE_LABELS: Record<WorkflowType, string> = {
+  InvestigateSingleRepoWorkflow: 'Single Repo',
+  InvestigateReposWorkflow: 'Daily',
+}
+
+/** The label of a workflow type the API sends; any other type name is shown as it is. */
+export function workflowTypeLabel(type: string): string {
+  return WORKFLOW_TYPE_LABELS[type as WorkflowType] ?? type
 }
 
 export function formatDate(date: string | Date): string {

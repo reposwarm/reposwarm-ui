@@ -90,11 +90,11 @@ export default function SettingsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">AWS Region</label>
-            <div className="px-4 py-2 bg-background border border-border rounded-lg">us-east-1</div>
+            <div className="px-4 py-2 bg-background border border-border rounded-lg">Set on the API by AWS_REGION (default us-east-1)</div>
           </div>
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">DynamoDB Table</label>
-            <div className="px-4 py-2 bg-background border border-border rounded-lg">reposwarm-cache</div>
+            <div className="px-4 py-2 bg-background border border-border rounded-lg">Set on the API by DYNAMODB_TABLE (default reposwarm-cache)</div>
           </div>
         </div>
       </div>
