@@ -19,11 +19,9 @@ function getRunningWorkflowForRepo(repoName: string, workflows: WorkflowExecutio
 export default function RepositoriesPage() {
   const [showAddForm, setShowAddForm] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [newRepo, setNewRepo] = useState({
-    name: '',
-    url: '',
-    source: 'GitHub' as 'GitHub' | 'CodeCommit'
-  })
+  // No source is sent: the API labels the row by its URL's host (GitHub,
+  // GitLab, Bitbucket, AzureDevOps, CodeCommit, else Git).
+  const [newRepo, setNewRepo] = useState({ name: '', url: '' })
 
   const { data: repos, isLoading } = useRepos()
   const addRepo = useAddRepo()
@@ -47,7 +45,7 @@ export default function RepositoriesPage() {
     try {
       await addRepo.mutateAsync({ ...newRepo, enabled: true })
       toast.success(`Repository ${newRepo.name} added successfully`)
-      setNewRepo({ name: '', url: '', source: 'GitHub' })
+      setNewRepo({ name: '', url: '' })
       setShowAddForm(false)
     } catch {
       toast.error('Failed to add repository')
@@ -141,11 +139,6 @@ export default function RepositoriesPage() {
                 onChange={(e) => setNewRepo({ ...newRepo, url: e.target.value })}
                 className="px-4 py-2 bg-card border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary" required />
               <div className="flex gap-2">
-                <select value={newRepo.source} onChange={(e) => setNewRepo({ ...newRepo, source: e.target.value as any })}
-                  className="px-4 py-2 bg-card border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
-                  <option value="GitHub">GitHub</option>
-                  <option value="CodeCommit">CodeCommit</option>
-                </select>
                 <button type="submit" disabled={addRepo.isPending}
                   className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50">
                   {addRepo.isPending ? '...' : 'Add'}
@@ -154,6 +147,7 @@ export default function RepositoriesPage() {
                   className="px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/80 transition-colors">Cancel</button>
               </div>
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">The source label is set from the URL&apos;s host.</p>
           </form>
         )}
       </div>

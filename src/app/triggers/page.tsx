@@ -7,8 +7,10 @@ import { useModelChoices } from '@/hooks/useModels'
 import { Play, Clock, Zap, ChevronDown, Radar, Search, Filter, X } from 'lucide-react'
 import { TriggerModal } from '@/components/TriggerModal'
 import toast from 'react-hot-toast'
+import { countSources, filterButtonText, shownSource, sourceOf } from '@/lib/source'
 
-type SourceFilter = 'all' | 'CodeCommit' | 'GitHub'
+// A source label to show, or null for all. Not the text 'all': a row may be labelled that.
+type SourceFilter = string | null
 
 export default function TriggersPage() {
   const [selectedRepo, setSelectedRepo] = useState('')
@@ -18,9 +20,9 @@ export default function TriggersPage() {
   const [showDailyModal, setShowDailyModal] = useState(false)
   const [showCustom, setShowCustom] = useState(false)
   const [searchFilter, setSearchFilter] = useState('')
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>(null)
   const [customSearchFilter, setCustomSearchFilter] = useState('')
-  const [customSourceFilter, setCustomSourceFilter] = useState<SourceFilter>('all')
+  const [customSourceFilter, setCustomSourceFilter] = useState<SourceFilter>(null)
 
   const { data: repos, isLoading: reposLoading } = useRepos()
   const discover = useDiscoverRepos()
@@ -39,16 +41,28 @@ export default function TriggersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reposLoading, repos?.length])
 
+  // Every source label present, with its count, in a stable order.
+  const sources = useMemo(() => countSources(repos || []), [repos])
+  // A picked label that is no longer present (the list changed) shows all.
+  const present = (filter: SourceFilter) => (filter !== null && sources.some(([s]) => s === filter) ? filter : null)
+  const activeSource = present(sourceFilter)
+  const activeCustomSource = present(customSourceFilter)
+  // Forget a pick once its label is gone, so it does not come back by itself.
+  useEffect(() => {
+    if (repos && sourceFilter !== null && activeSource === null) setSourceFilter(null)
+    if (repos && customSourceFilter !== null && activeCustomSource === null) setCustomSourceFilter(null)
+  }, [repos, sourceFilter, activeSource, customSourceFilter, activeCustomSource])
+
   // Filter repos for single trigger dropdown
   const filteredRepos = useMemo(() => {
     if (!repos) return []
     return repos.filter(repo => {
       const matchesSearch = searchFilter === '' ||
         repo.name.toLowerCase().includes(searchFilter.toLowerCase())
-      const matchesSource = sourceFilter === 'all' || repo.source === sourceFilter
+      const matchesSource = activeSource === null || sourceOf(repo.source) === activeSource
       return matchesSearch && matchesSource
     })
-  }, [repos, searchFilter, sourceFilter])
+  }, [repos, searchFilter, activeSource])
 
   // Filter repos for custom trigger checkboxes
   const customFilteredRepos = useMemo(() => {
@@ -56,10 +70,10 @@ export default function TriggersPage() {
     return repos.filter(repo => {
       const matchesSearch = customSearchFilter === '' ||
         repo.name.toLowerCase().includes(customSearchFilter.toLowerCase())
-      const matchesSource = customSourceFilter === 'all' || repo.source === customSourceFilter
+      const matchesSource = activeCustomSource === null || sourceOf(repo.source) === activeCustomSource
       return matchesSearch && matchesSource
     })
-  }, [repos, customSearchFilter, customSourceFilter])
+  }, [repos, customSearchFilter, activeCustomSource])
 
   const enabledRepoCount = repos?.filter(r => r.enabled).length || 0
 
@@ -122,25 +136,31 @@ export default function TriggersPage() {
     setSelectedRepos(prev => prev.filter(name => !visibleNames.has(name)))
   }
 
-  const SourceFilterButtons = ({
+  // Called as a function, not rendered as <SourceFilterButtons />: a component
+  // made inside the page is a new type each render, so React would rebuild the
+  // buttons on every click and the pressed button would lose keyboard focus.
+  const sourceFilterButtons = ({
     value,
     onChange
   }: {
     value: SourceFilter
     onChange: (v: SourceFilter) => void
   }) => (
-    <div className="flex rounded-lg border border-border overflow-hidden">
-      {(['all', 'CodeCommit', 'GitHub'] as SourceFilter[]).map(s => (
+    <div role="group" aria-label="Source" className="flex flex-wrap rounded-lg border border-border overflow-hidden">
+      {[null, ...sources.map(([s]) => s)].map(s => (
         <button
-          key={s}
+          key={s ?? ''}
+          type="button"
           onClick={() => onChange(s)}
+          aria-pressed={value === s}
+          title={s !== null && shownSource(s) !== s ? shownSource(s, 300) : undefined}
           className={`px-3 py-1.5 text-xs font-medium transition-colors ${
             value === s
               ? 'bg-primary text-primary-foreground'
               : 'bg-background text-muted-foreground hover:bg-accent'
           }`}
         >
-          {s === 'all' ? 'All' : s}
+          {s === null ? 'All' : filterButtonText(s)}
         </button>
       ))}
     </div>
@@ -189,14 +209,17 @@ export default function TriggersPage() {
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Sources</p>
-            <p className="font-medium">
-              {repos ? (
-                <>
-                  {repos.filter(r => r.source === 'CodeCommit').length} CodeCommit
-                  {repos.some(r => r.source === 'GitHub') && `, ${repos.filter(r => r.source === 'GitHub').length} GitHub`}
-                </>
-              ) : '...'}
-            </p>
+            {/* One boxed item per label, no text between them: a label holding
+                ", 9 GitLab" stays inside its own box and cannot read as a count. */}
+            {repos && sources.length > 0 ? (
+              <ul aria-label="Sources" className="flex flex-wrap gap-1 font-medium">
+                {sources.map(([s, n]) => (
+                  <li key={s} className="rounded border border-border px-1.5 text-sm">{`${n} ${shownSource(s)}`}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="font-medium">{repos ? 'None' : '...'}</p>
+            )}
           </div>
         </div>
       </div>
@@ -230,7 +253,7 @@ export default function TriggersPage() {
                   </button>
                 )}
               </div>
-              <SourceFilterButtons value={sourceFilter} onChange={setSourceFilter} />
+              {sourceFilterButtons({ value: activeSource, onChange: setSourceFilter })}
             </div>
 
             {/* Repo dropdown */}
@@ -249,7 +272,7 @@ export default function TriggersPage() {
                 </option>
                 {filteredRepos.map(repo => (
                   <option key={repo.name} value={repo.name}>
-                    {repo.name} ({repo.source})
+                    {repo.name} ({shownSource(sourceOf(repo.source))})
                   </option>
                 ))}
               </select>
@@ -339,7 +362,7 @@ export default function TriggersPage() {
                     </button>
                   )}
                 </div>
-                <SourceFilterButtons value={customSourceFilter} onChange={setCustomSourceFilter} />
+                {sourceFilterButtons({ value: activeCustomSource, onChange: setCustomSourceFilter })}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
@@ -367,7 +390,7 @@ export default function TriggersPage() {
                       />
                       <div className="min-w-0">
                         <span className="text-sm truncate block">{repo.name}</span>
-                        <span className="text-xs text-muted-foreground">{repo.source}</span>
+                        <span className="text-xs text-muted-foreground">{shownSource(sourceOf(repo.source))}</span>
                       </div>
                     </label>
                   ))
