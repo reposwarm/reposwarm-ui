@@ -1,6 +1,7 @@
 // All API calls go through the standalone RepoSwarm API server at /v1/*
-// Auth: the HttpOnly cookie (reposwarm-ui-auth) set by Lambda@Edge is 
-// sent automatically by the browser — no manual token handling needed.
+// Auth: the browser sends the HttpOnly sign-in cookie (reposwarm-ui-auth) by
+// itself when it has one, and the /v1 proxy adds API_BEARER_TOKEN when a
+// request has no Authorization header. No token handling is needed here.
 //
 // The API wraps responses in { data: ... }. We unwrap for UI compatibility.
 

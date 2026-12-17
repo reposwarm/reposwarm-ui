@@ -5,6 +5,7 @@ import { useRepos, useAddRepo, useUpdateRepo, useDeleteRepo, useDiscoverRepos } 
 import { useTriggerSingle } from '@/hooks/useTrigger'
 import { useWorkflows } from '@/hooks/useWorkflows'
 import { RepoCard } from '@/components/RepoCard'
+import { isRunOfRepo } from '@/lib/run-repo'
 import { Plus, Search, Radar } from 'lucide-react'
 import { Repository, WorkflowExecution } from '@/lib/types'
 import toast from 'react-hot-toast'
@@ -12,7 +13,7 @@ import toast from 'react-hot-toast'
 function getRunningWorkflowForRepo(repoName: string, workflows: WorkflowExecution[]): WorkflowExecution | null {
   return workflows.find(w =>
     w.status.toLowerCase() === 'running' &&
-    w.workflowId.includes(repoName)
+    isRunOfRepo(w.workflowId, repoName)
   ) || null
 }
 
@@ -47,8 +48,8 @@ export default function RepositoriesPage() {
       toast.success(`Repository ${newRepo.name} added successfully`)
       setNewRepo({ name: '', url: '' })
       setShowAddForm(false)
-    } catch {
-      toast.error('Failed to add repository')
+    } catch (error) {
+      toast.error(`Failed to add repository: ${(error as Error).message}`)
     }
   }
 
@@ -56,8 +57,8 @@ export default function RepositoriesPage() {
     try {
       await updateRepo.mutateAsync({ name: repo.name, updates: { enabled: !repo.enabled } })
       toast.success(`Repository ${repo.name} ${!repo.enabled ? 'enabled' : 'disabled'}`)
-    } catch {
-      toast.error('Failed to update repository')
+    } catch (error) {
+      toast.error(`Failed to update repository: ${(error as Error).message}`)
     }
   }
 
@@ -66,8 +67,8 @@ export default function RepositoriesPage() {
     try {
       await deleteRepo.mutateAsync(repo.name)
       toast.success(`Repository ${repo.name} deleted successfully`)
-    } catch {
-      toast.error('Failed to delete repository')
+    } catch (error) {
+      toast.error(`Failed to delete repository: ${(error as Error).message}`)
     }
   }
 

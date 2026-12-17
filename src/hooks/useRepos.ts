@@ -23,7 +23,7 @@ export function useUpdateRepo() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ name, updates }: { name: string; updates: Partial<Repository> }) =>
-      apiFetchJson(`/repos/${name}`, { method: 'PATCH', body: JSON.stringify(updates) }),
+      apiFetchJson(`/repos/${encodeURIComponent(name)}`, { method: 'PATCH', body: JSON.stringify(updates) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['repos'] })
   })
 }
@@ -32,18 +32,15 @@ export function useDeleteRepo() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (name: string) =>
-      apiFetchJson(`/repos/${name}`, { method: 'DELETE' }),
+      apiFetchJson(`/repos/${encodeURIComponent(name)}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['repos'] })
   })
 }
 
 export interface DiscoverResult {
-  success: boolean
   discovered: number
   added: number
   skipped: number
-  total: number
-  repositories: string[]
 }
 
 export function useDiscoverRepos() {

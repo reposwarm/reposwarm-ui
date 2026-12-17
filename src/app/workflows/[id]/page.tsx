@@ -1,13 +1,16 @@
 'use client'
 
 import { useParams, useRouter } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
+import { apiFetchJson } from '@/lib/api'
+import { SystemHealth } from '@/lib/types'
 import { useWorkflow, useWorkflowHistory, useTerminateWorkflow } from '@/hooks/useWorkflows'
 import { useWikiSections } from '@/hooks/useWiki'
 import { StatusBadge } from '@/components/StatusBadge'
 import { TimelineEvent } from '@/components/TimelineEvent'
 import { ActivityGantt } from '@/components/ActivityGantt'
 import { JsonViewer } from '@/components/JsonViewer'
-import { formatDate, formatDuration } from '@/lib/utils'
+import { formatDate, formatDuration, runDuration, workflowTypeLabel } from '@/lib/utils'
 import { ArrowLeft, StopCircle, CheckCircle2, Circle, Loader2, ExternalLink, AlertTriangle, Filter, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { TriggerModal } from '@/components/TriggerModal'
@@ -17,6 +20,7 @@ import {
   INVESTIGATION_STEPS,
   extractCompletedStepsFromHistory,
 } from '@/lib/investigation-progress'
+import { repoNameFromHistory } from '@/lib/run-repo'
 
 function extractRepoName(workflowId: string): string | null {
   // Format: investigate-single-{repoName}-{timestamp}
@@ -39,9 +43,10 @@ interface InvestigationProgressProps {
 }
 
 function InvestigationProgress({ workflowId, isRunning }: InvestigationProgressProps) {
-  const repoName = extractRepoName(workflowId)
-  const { data: wikiData } = useWikiSections(repoName, isRunning ? 5000 : false)
   const { data: history } = useWorkflowHistory(workflowId, undefined, isRunning ? 5000 : false)
+  // Docs are saved under the run input's repo name; the id is the fallback.
+  const repoName = history ? repoNameFromHistory(history.events) ?? extractRepoName(workflowId) : null
+  const { data: wikiData } = useWikiSections(repoName, isRunning ? 5000 : false)
 
   // Compute completed steps from both wiki and history
   const { completedIds, completedCount, pct, activeStep } = useMemo(() => {
@@ -146,7 +151,8 @@ function InvestigationProgress({ workflowId, isRunning }: InvestigationProgressP
 export default function WorkflowDetailPage() {
   const params = useParams()
   const router = useRouter()
-  const workflowId = params.id as string
+  // Next gives the route segment still percent-encoded; the hooks encode it again for the API path.
+  const workflowId = decodeURIComponent(params.id as string)
   const [showTerminateModal, setShowTerminateModal] = useState(false)
   const [showStackTrace, setShowStackTrace] = useState(false)
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
@@ -154,6 +160,12 @@ export default function WorkflowDetailPage() {
   const { data: workflow, isLoading: workflowLoading } = useWorkflow(workflowId)
   const { data: history, isLoading: historyLoading } = useWorkflowHistory(workflowId)
   const terminateWorkflow = useTerminateWorkflow()
+  // The Temporal UI link needs the namespace the API uses.
+  const { data: health } = useQuery<SystemHealth>({
+    queryKey: ['health'],
+    queryFn: () => apiFetchJson<SystemHealth>('/health')
+  })
+  const namespace = health?.temporal?.namespace || 'default'
 
   const handleTerminate = async () => {
     try {
@@ -165,7 +177,7 @@ export default function WorkflowDetailPage() {
       toast.success('Workflow terminated successfully')
       setShowTerminateModal(false)
     } catch (error) {
-      toast.error('Failed to terminate workflow')
+      toast.error(`Failed to terminate workflow: ${(error as Error).message}`)
     }
   }
 
@@ -186,7 +198,8 @@ export default function WorkflowDetailPage() {
   }
 
   const isRunning = workflow.status === 'Running'
-  const isSingleInvestigation = (workflow.type as string) === 'single' || (workflow.type as string) === 'InvestigateSingleRepoWorkflow'
+  const isSingleInvestigation = workflow.type === 'InvestigateSingleRepoWorkflow'
+  const duration = runDuration(workflow)
 
   return (
     <div className="space-y-6">
@@ -208,8 +221,8 @@ export default function WorkflowDetailPage() {
                   STALE
                 </span>
               )}
-              <span className="text-sm text-muted-foreground capitalize">
-                {workflow.type} workflow
+              <span className="text-sm text-muted-foreground">
+                {workflowTypeLabel(workflow.type)} workflow
               </span>
             </div>
           </div>
@@ -223,7 +236,8 @@ export default function WorkflowDetailPage() {
             </button>
           )}
           <a
-            href={`http://${typeof window !== 'undefined' ? window.location.hostname : 'localhost'}:8233/namespaces/default/workflows/${encodeURIComponent(workflow.workflowId)}/${encodeURIComponent(workflow.runId)}`}
+            href={`http://${typeof window !== 'undefined' ? window.location.hostname : 'localhost'}:8233/namespaces/${encodeURIComponent(namespace)}/workflows/${encodeURIComponent(workflow.workflowId)}/${encodeURIComponent(workflow.runId)}`}
+            title="Opens Temporal's own UI on this host, port 8233 (a local install)"
             target="_blank"
             rel="noopener noreferrer"
             className="px-4 py-2 bg-accent text-muted-foreground rounded-lg hover:bg-accent/80 hover:text-accent-foreground transition-colors flex items-center gap-2 text-sm"
@@ -247,10 +261,10 @@ export default function WorkflowDetailPage() {
               <p className="font-medium">{formatDate(workflow.closeTime)}</p>
             </div>
           )}
-          {workflow.duration && (
+          {duration !== undefined && (
             <div>
               <p className="text-sm text-muted-foreground">Duration</p>
-              <p className="font-medium">{formatDuration(workflow.duration)}</p>
+              <p className="font-medium">{formatDuration(duration)}</p>
             </div>
           )}
           <div>

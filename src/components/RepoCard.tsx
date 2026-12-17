@@ -1,5 +1,6 @@
 import { GitBranch, Clock, Check, X, Play, BookOpen, StopCircle, Loader2 } from 'lucide-react'
 import Link from 'next/link'
+import toast from 'react-hot-toast'
 import { Repository, WorkflowExecution } from '@/lib/types'
 import { formatDate } from '@/lib/utils'
 import { cn } from '@/lib/utils'
@@ -25,13 +26,18 @@ export function RepoCard({ repo, onToggle, onDelete, onTrigger, onCancelWorkflow
       const res = await apiFetch(`/workflows/${runningWorkflow.workflowId}/terminate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: 'Cancelled from repo card' })
+        // runId: end this run only; the API refuses it once it has closed.
+        body: JSON.stringify({ runId: runningWorkflow.runId, reason: 'Cancelled from repo card' })
       })
       if (res.ok) {
         window.location.reload()
+        return
       }
+      const answer = await res.json().catch(() => ({}))
+      toast.error(`Could not cancel the investigation: ${answer.error || `API error ${res.status}`}`)
     } catch (err) {
       console.error('Failed to cancel workflow:', err)
+      toast.error(`Could not cancel the investigation: ${(err as Error).message}`)
     }
   }
 

@@ -21,7 +21,7 @@ describe('Type definitions', () => {
 
   describe('WorkflowType', () => {
     it('should accept valid workflow types', () => {
-      const validTypes: WorkflowType[] = ['single', 'multi', 'daily']
+      const validTypes: WorkflowType[] = ['InvestigateSingleRepoWorkflow', 'InvestigateReposWorkflow']
 
       validTypes.forEach(type => {
         expect(type).toBeTruthy()
@@ -34,7 +34,7 @@ describe('Type definitions', () => {
       const execution: WorkflowExecution = {
         workflowId: 'test-workflow',
         runId: 'run-123',
-        type: 'single',
+        type: 'InvestigateSingleRepoWorkflow',
         status: 'Running',
         startTime: '2024-01-01T00:00:00Z',
         taskQueueName: 'test-queue'
@@ -42,7 +42,7 @@ describe('Type definitions', () => {
 
       expect(execution.workflowId).toBe('test-workflow')
       expect(execution.runId).toBe('run-123')
-      expect(execution.type).toBe('single')
+      expect(execution.type).toBe('InvestigateSingleRepoWorkflow')
       expect(execution.status).toBe('Running')
     })
 
@@ -50,12 +50,10 @@ describe('Type definitions', () => {
       const execution: WorkflowExecution = {
         workflowId: 'test-workflow',
         runId: 'run-123',
-        type: 'multi',
+        type: 'InvestigateReposWorkflow',
         status: 'Completed',
         startTime: '2024-01-01T00:00:00Z',
         closeTime: '2024-01-01T01:00:00Z',
-        duration: 3600000,
-        repoCount: 5,
         taskQueueName: 'test-queue',
         input: { test: 'data' },
         result: { success: true },
@@ -63,8 +61,6 @@ describe('Type definitions', () => {
       }
 
       expect(execution.closeTime).toBe('2024-01-01T01:00:00Z')
-      expect(execution.duration).toBe(3600000)
-      expect(execution.repoCount).toBe(5)
       expect(execution.input).toEqual({ test: 'data' })
       expect(execution.result).toEqual({ success: true })
       expect(execution.memo).toEqual({ key: 'value' })
