@@ -47,8 +47,8 @@ export default function RepositoriesPage() {
       toast.success(`Repository ${newRepo.name} added successfully`)
       setNewRepo({ name: '', url: '' })
       setShowAddForm(false)
-    } catch {
-      toast.error('Failed to add repository')
+    } catch (error) {
+      toast.error(`Failed to add repository: ${(error as Error).message}`)
     }
   }
 
@@ -56,8 +56,8 @@ export default function RepositoriesPage() {
     try {
       await updateRepo.mutateAsync({ name: repo.name, updates: { enabled: !repo.enabled } })
       toast.success(`Repository ${repo.name} ${!repo.enabled ? 'enabled' : 'disabled'}`)
-    } catch {
-      toast.error('Failed to update repository')
+    } catch (error) {
+      toast.error(`Failed to update repository: ${(error as Error).message}`)
     }
   }
 
@@ -66,8 +66,8 @@ export default function RepositoriesPage() {
     try {
       await deleteRepo.mutateAsync(repo.name)
       toast.success(`Repository ${repo.name} deleted successfully`)
-    } catch {
-      toast.error('Failed to delete repository')
+    } catch (error) {
+      toast.error(`Failed to delete repository: ${(error as Error).message}`)
     }
   }
 
