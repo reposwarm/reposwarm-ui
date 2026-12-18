@@ -87,6 +87,21 @@ describe('useTriggerDaily toast', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  // A failed entry always has an error text, and that text holds no repo name
+  // (reposwarm-api/src/routes/investigate.ts:747).
+  it('names a repo whose run failed with the API error text', async () => {
+    await start({ repos: ['a', 'b'] }, {
+      status: 'started', mode: 'per_repo', started: 1,
+      runs: [
+        { repo: 'a', status: 'started' },
+        { repo: 'b', status: 'failed', error: 'could not start the run (workflow service error); retry this repo' },
+      ],
+    })
+    expect(toast.error).toHaveBeenCalledWith(
+      'Not started: b: could not start the run (workflow service error); retry this repo'
+    )
+  })
+
   it('names a repo whose run failed with no error text', async () => {
     await start({ repos: ['a', 'b'] }, {
       status: 'started', mode: 'per_repo', started: 1,
