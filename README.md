@@ -11,7 +11,7 @@ RepoSwarm UI is a Next.js dashboard for managing and monitoring the AI-powered m
 - **Wiki**: Browse the architecture docs written for each repository
 - **Errors**: Failed and terminated workflows with their error details
 - **Connect CLI**: Install the CLI and create API tokens for it
-- **Settings**: View and configure system settings
+- **Settings**: View the system settings (read only)
 
 ## Tech Stack
 
@@ -101,7 +101,7 @@ Multi-arch images available: `linux/amd64` and `linux/arm64`.
 | `/v1/*` | all | Proxy to the RepoSwarm API server (`REPOSWARM_API_URL`). Every page reads and writes through it. |
 | `/api/health` | GET | Liveness only: always `{"status":"ok"}`. It checks no backend. For backend health use `/v1/health`. |
 
-The old `/api/*` routes (workflows, trigger, repos, wiki, config) were removed. They talked to Temporal and DynamoDB directly with no sign-in. Use the same paths under `/v1` on the API server instead.
+The old `/api/*` routes (workflows, trigger, repos, wiki, config) were removed. They talked to Temporal and DynamoDB directly with no sign-in. Use the same paths under `/v1` on the API server instead. The two `trigger` routes have new names there: `/v1/investigate/single` and `/v1/investigate/daily`.
 
 ## Project Structure
 

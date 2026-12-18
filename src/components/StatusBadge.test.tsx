@@ -52,6 +52,24 @@ describe('StatusBadge', () => {
       expect(container.querySelector('.text-orange-500')).toBeInTheDocument()
     })
 
+    // The API's spelling of the two words that hold an underscore
+    // (reposwarm-api/src/services/temporal.ts:24-29).
+    it('should render the API word Timed_out in orange as "Timed out"', () => {
+      const { container } = render(<StatusBadge status="Timed_out" />)
+
+      expect(screen.getByText('Timed out')).toBeInTheDocument()
+      expect(container.querySelector('.animate-ping')).not.toBeInTheDocument()
+      expect(container.querySelector('.text-orange-500')).toBeInTheDocument()
+    })
+
+    it('should render the API word Continued_as_new in blue as "Continued as new"', () => {
+      const { container } = render(<StatusBadge status="Continued_as_new" />)
+
+      expect(screen.getByText('Continued as new')).toBeInTheDocument()
+      expect(container.querySelector('.animate-ping')).not.toBeInTheDocument()
+      expect(container.querySelector('.text-blue-500')).toBeInTheDocument()
+    })
+
     it('should render unknown status with default styling', () => {
       const { container } = render(<StatusBadge status="Unknown" />)
 

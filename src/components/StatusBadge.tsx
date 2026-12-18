@@ -9,7 +9,8 @@ interface StatusBadgeProps {
 
 export function StatusBadge({ status, className, showPulse = true }: StatusBadgeProps) {
   const getStatusStyles = () => {
-    switch (status?.toLowerCase()) {
+    // The API sends Timed_out and Continued_as_new: match without the underscores.
+    switch (status?.toLowerCase().replace(/_/g, '')) {
       case 'running':
         return {
           bg: 'bg-yellow-500/10',
@@ -46,6 +47,14 @@ export function StatusBadge({ status, className, showPulse = true }: StatusBadge
           border: 'border-orange-500/20',
           pulse: false
         }
+      // Not a fault: the daily run closes this way before each new cycle.
+      case 'continuedasnew':
+        return {
+          bg: 'bg-blue-500/10',
+          text: 'text-blue-500',
+          border: 'border-blue-500/20',
+          pulse: false
+        }
       default:
         return {
           bg: 'bg-gray-400/10',
@@ -74,7 +83,7 @@ export function StatusBadge({ status, className, showPulse = true }: StatusBadge
           <span className="relative inline-flex rounded-full h-2 w-2 bg-current"></span>
         </span>
       )}
-      {status}
+      {status?.replace(/_/g, ' ')}
     </span>
   )
 }
