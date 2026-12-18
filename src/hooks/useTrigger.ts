@@ -41,7 +41,7 @@ export function useTriggerDaily() {
         toast.success(`${answer.started} of ${answer.runs.length} investigations started`)
         const notStarted = answer.runs.filter(run => run.status !== 'started')
         if (notStarted.length) {
-          toast.error(`Not started: ${notStarted.map(run => run.error || `${run.repo} (${run.status})`).join('; ')}`)
+          toast.error(`Not started: ${notStarted.map(run => `${run.repo}: ${run.error || run.status}`).join('; ')}`)
         }
       } else {
         toast.success('Daily investigation started')
