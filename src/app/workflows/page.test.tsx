@@ -86,10 +86,13 @@ describe('Workflows page: pages', () => {
   async function openFirstPage() {
     mockFetch.mockImplementation(async (url: string) => {
       if (url.startsWith('/v1/workflows?')) {
-        const secondPage = url.includes('pageToken=token-2')
-        return json({ data: secondPage
-          ? { executions: [row('page-two-run', 'SomeOtherWorkflow')] }
-          : { executions: [row('page-one-run', 'SomeOtherWorkflow')], nextPageToken: 'token-2' } })
+        if (url.includes('pageToken=token-3')) {
+          return json({ data: { executions: [row('page-three-run', 'SomeOtherWorkflow')] } })
+        }
+        if (url.includes('pageToken=token-2')) {
+          return json({ data: { executions: [row('page-two-run', 'SomeOtherWorkflow')], nextPageToken: 'token-3' } })
+        }
+        return json({ data: { executions: [row('page-one-run', 'SomeOtherWorkflow')], nextPageToken: 'token-2' } })
       }
       return json({ error: 'No wiki found for this repo' }, 404)
     })
@@ -113,10 +116,21 @@ describe('Workflows page: pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
     await screen.findByText('page-two-run')
     expect(screen.queryByText('page-one-run')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'First page' }))
     await screen.findByText('page-one-run')
     expect(screen.queryByText('page-two-run')).toBeNull()
+  })
+
+  it('shows both buttons on a middle page, and only First page on the last one', async () => {
+    await openFirstPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await screen.findByText('page-two-run')
+    expect(screen.getByRole('button', { name: 'First page' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await screen.findByText('page-three-run')
+    expect(screen.getByRole('button', { name: 'First page' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull()
   })
 })
