@@ -79,3 +79,44 @@ describe('Workflows page: a row', () => {
     expect(card(DAILY).textContent).not.toMatch(/\d+m \d+s|\d+h \d+m/)
   })
 })
+
+describe('Workflows page: pages', () => {
+  // GET /workflows sends nextPageToken while there are more runs, and takes it
+  // back as pageToken (reposwarm-api/src/routes/workflows.ts:14-18).
+  async function openFirstPage() {
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url.startsWith('/v1/workflows?')) {
+        const secondPage = url.includes('pageToken=token-2')
+        return json({ data: secondPage
+          ? { executions: [row('page-two-run', 'SomeOtherWorkflow')] }
+          : { executions: [row('page-one-run', 'SomeOtherWorkflow')], nextPageToken: 'token-2' } })
+      }
+      return json({ error: 'No wiki found for this repo' }, 404)
+    })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WorkflowsPage />
+      </QueryClientProvider>
+    )
+    await screen.findByText('page-one-run')
+  }
+
+  it('calls the button by what it does: it shows the next page, it does not add rows', async () => {
+    await openFirstPage()
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load More' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'First page' })).toBeNull()
+  })
+
+  it('leads back from the next page to the first one', async () => {
+    await openFirstPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await screen.findByText('page-two-run')
+    expect(screen.queryByText('page-one-run')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'First page' }))
+    await screen.findByText('page-one-run')
+    expect(screen.queryByText('page-two-run')).toBeNull()
+  })
+})
