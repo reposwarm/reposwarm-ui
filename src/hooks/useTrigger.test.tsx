@@ -73,8 +73,8 @@ describe('useTriggerDaily toast', () => {
     })
     expect(toast.success).toHaveBeenCalledWith('1 of 3 investigations started')
     expect(toast.error).toHaveBeenCalledWith(
-      "Not started: an investigation of 'b' is already running (investigate-single-b-1797400000); " +
-      "repo_url is required: no repo named 'c' is registered"
+      "Not started: b: an investigation of 'b' is already running (investigate-single-b-1797400000); " +
+      "c: repo_url is required: no repo named 'c' is registered"
     )
   })
 
@@ -107,7 +107,7 @@ describe('useTriggerDaily toast', () => {
       status: 'started', mode: 'per_repo', started: 1,
       runs: [{ repo: 'a', status: 'started' }, { repo: 'b', status: 'failed' }],
     })
-    expect(toast.error).toHaveBeenCalledWith('Not started: b (failed)')
+    expect(toast.error).toHaveBeenCalledWith('Not started: b: failed')
   })
 
   // Without repos it is the one batch run (reposwarm-api/src/routes/investigate.ts:812-820).
