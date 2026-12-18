@@ -216,14 +216,25 @@ export default function WorkflowsPage() {
           })
         )}
 
-        {data?.nextPageToken && (
-          <div className="flex justify-center pt-2">
-            <button
-              onClick={() => setPageToken(data.nextPageToken)}
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
-            >
-              Load More
-            </button>
+        {/* Each page replaces the list, so the buttons say so. */}
+        {(pageToken || data?.nextPageToken) && (
+          <div className="flex justify-center gap-3 pt-2">
+            {pageToken && (
+              <button
+                onClick={() => setPageToken(undefined)}
+                className="px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors"
+              >
+                First page
+              </button>
+            )}
+            {data?.nextPageToken && (
+              <button
+                onClick={() => setPageToken(data.nextPageToken)}
+                className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+              >
+                Next page
+              </button>
+            )}
           </div>
         )}
       </div>
