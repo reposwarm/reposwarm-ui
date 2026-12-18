@@ -42,7 +42,7 @@ export function formatDate(date: string | Date): string {
 }
 
 export function getStatusColor(status: string): string {
-  switch (status?.toLowerCase()) {
+  switch (status?.toLowerCase().replace(/_/g, '')) {
     case 'running':
       return 'text-blue-500 bg-blue-500/10 border-blue-500/20'
     case 'completed':
@@ -54,6 +54,8 @@ export function getStatusColor(status: string): string {
       return 'text-gray-500 bg-gray-500/10 border-gray-500/20'
     case 'timedout':
       return 'text-orange-500 bg-orange-500/10 border-orange-500/20'
+    case 'continuedasnew':
+      return 'text-blue-500 bg-blue-500/10 border-blue-500/20'
     default:
       return 'text-gray-400 bg-gray-400/10 border-gray-400/20'
   }

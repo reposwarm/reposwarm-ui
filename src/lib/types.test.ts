@@ -9,8 +9,9 @@ describe('Type definitions', () => {
         'Completed',
         'Failed',
         'Terminated',
-        'TimedOut',
-        'Canceled'
+        'Timed_out',
+        'Canceled',
+        'Continued_as_new'
       ]
 
       validStatuses.forEach(status => {

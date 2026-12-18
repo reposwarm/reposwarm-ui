@@ -1,4 +1,5 @@
-export type WorkflowStatus = 'Running' | 'Completed' | 'Failed' | 'Terminated' | 'TimedOut' | 'Canceled'
+// The words the API sends (reposwarm-api/src/services/temporal.ts:24-29).
+export type WorkflowStatus = 'Running' | 'Completed' | 'Failed' | 'Terminated' | 'Timed_out' | 'Canceled' | 'Continued_as_new'
 // Temporal's workflow type names: the API sends them as they are.
 export type WorkflowType = 'InvestigateSingleRepoWorkflow' | 'InvestigateReposWorkflow'
 
