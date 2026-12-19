@@ -19,7 +19,6 @@ RepoSwarm UI is a Next.js dashboard for managing and monitoring the AI-powered m
 - **Language**: TypeScript (strict mode)
 - **Styling**: Tailwind CSS with dark theme
 - **State Management**: React Query (TanStack Query)
-- **Charts**: Recharts
 - **Icons**: Lucide React
 - **Backend Integration**: RepoSwarm API server, proxied under `/v1`
 
