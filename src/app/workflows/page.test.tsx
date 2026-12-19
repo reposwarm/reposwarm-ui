@@ -134,3 +134,60 @@ describe('Workflows page: pages', () => {
     expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull()
   })
 })
+
+describe('Workflows page: the side bar and card border of a row', () => {
+  // One row per status word the API sends (reposwarm-api/src/services/temporal.ts:24-29),
+  // and one it does not know.
+  async function openRowsOfEveryStatus(statuses: string[]) {
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url.startsWith('/v1/workflows?')) {
+        return json({ data: { executions: statuses.map(status => ({ ...row(`run-${status}`, 'SomeOtherWorkflow'), status })) } })
+      }
+      return json({ error: 'No wiki found for this repo' }, 404)
+    })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WorkflowsPage />
+      </QueryClientProvider>
+    )
+    await screen.findByText(`run-${statuses[0]}`)
+  }
+
+  // The colour is the badge's (src/components/StatusBadge.tsx).
+  const COLOURS: [status: string, bar: string, border: string][] = [
+    ['Running', 'bg-yellow-500', 'border-yellow-500/30'],
+    ['Completed', 'bg-green-500', 'border-green-500/30'],
+    ['Failed', 'bg-red-500', 'border-red-500/30'],
+    ['Terminated', 'bg-purple-500', 'border-purple-500/20'],
+    ['Canceled', 'bg-purple-500', 'border-purple-500/20'],
+    ['Timed_out', 'bg-orange-500', 'border-orange-500/30'],
+    ['Continued_as_new', 'bg-blue-500', 'border-blue-500/30'],
+    ['Paused', 'bg-gray-400', 'border-border'],
+  ]
+
+  it.each(COLOURS)('%s: bar %s, border %s', async (status, bar, border) => {
+    await openRowsOfEveryStatus(COLOURS.map(([s]) => s))
+    const rowCard = card(`run-${status}`)
+    const sideBar = rowCard.querySelector('.w-1.h-12') as HTMLElement
+    const barColours = [...sideBar.classList].filter(c => /^bg-\w+-\d+$/.test(c))
+    const borderColours = [...rowCard.classList].filter(c => /^border-(\w+-\d+\/\d+|border)$/.test(c))
+    expect(barColours).toEqual([bar])
+    expect(borderColours).toEqual([border])
+  })
+
+  it('a stale run keeps its amber bar and border, whatever its status', async () => {
+    mockFetch.mockImplementation(async (url: string) => url.startsWith('/v1/workflows?')
+      ? json({ data: { executions: [{ ...row('run-stale', 'SomeOtherWorkflow'), stale: true }] } })
+      : json({ error: 'No wiki found for this repo' }, 404))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WorkflowsPage />
+      </QueryClientProvider>
+    )
+    await screen.findByText('run-stale')
+    // The amber background replaces bg-card, so card() does not find this one.
+    const staleCard = screen.getByText('run-stale').closest('.rounded-lg') as HTMLElement
+    expect(staleCard.className).toContain('border-amber-500/40')
+    expect(staleCard.querySelector('.w-1.h-12')!.className).toContain('bg-amber-500')
+  })
+})
