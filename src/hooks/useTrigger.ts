@@ -4,13 +4,23 @@ import { apiFetchJson } from '@/lib/api'
 import toast from 'react-hot-toast'
 
 // What the API answers to a start (202). A run of picked repos is one run
-// per repo: mode 'per_repo', with the outcome of each.
+// per repo: mode 'per_repo', with the outcome of each. mayExist: the API could
+// not tell whether that run started, or knows a duplicate of it is open.
 interface StartAnswer {
   warnings?: string[]
   mode?: 'per_repo'
   started?: number
-  runs?: { repo: string; status: string; error?: string }[]
+  runs?: StartedRun[]
 }
+
+interface StartedRun {
+  repo: string
+  status: string
+  error?: string
+  mayExist?: boolean
+}
+
+const listRuns = (runs: StartedRun[]) => runs.map(run => `${run.repo}: ${run.error || run.status}`).join('; ')
 
 function showWarnings(answer: StartAnswer) {
   for (const warning of answer.warnings ?? []) toast(warning)
@@ -39,10 +49,11 @@ export function useTriggerDaily() {
     onSuccess: (answer) => {
       if (answer.mode === 'per_repo' && answer.runs) {
         toast.success(`${answer.started} of ${answer.runs.length} investigations started`)
-        const notStarted = answer.runs.filter(run => run.status !== 'started')
-        if (notStarted.length) {
-          toast.error(`Not started: ${notStarted.map(run => `${run.repo}: ${run.error || run.status}`).join('; ')}`)
-        }
+        const failed = answer.runs.filter(run => run.status !== 'started')
+        const mayHaveStarted = failed.filter(run => run.mayExist)
+        const notStarted = failed.filter(run => !run.mayExist)
+        if (mayHaveStarted.length) toast.error(`May have started: ${listRuns(mayHaveStarted)}`)
+        if (notStarted.length) toast.error(`Not started: ${listRuns(notStarted)}`)
       } else {
         toast.success('Daily investigation started')
       }
