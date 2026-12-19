@@ -154,7 +154,8 @@ export default function WorkflowsPage() {
             const repoName = extractRepoName(wf.workflowId)
             const isCompleted = wf.status.toLowerCase() === 'completed'
             const isRunning = wf.status.toLowerCase() === 'running'
-            const colours = ROW_COLOURS[wf.status.toLowerCase().replace(/_/g, '')] ?? UNKNOWN_ROW_COLOURS
+            const statusKey = wf.status.toLowerCase().replace(/_/g, '')
+            const colours = Object.hasOwn(ROW_COLOURS, statusKey) ? ROW_COLOURS[statusKey] : UNKNOWN_ROW_COLOURS
             const isSingle = wf.type === 'InvestigateSingleRepoWorkflow'
             const duration = runDuration(wf)
 
