@@ -1,8 +1,7 @@
-import { GitBranch, Clock, Check, X, Play, BookOpen, StopCircle, Loader2 } from 'lucide-react'
+import { GitBranch, Check, X, Play, BookOpen, StopCircle, Loader2 } from 'lucide-react'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { Repository, WorkflowExecution } from '@/lib/types'
-import { formatDate } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { shownSource, sourceOf } from '@/lib/source'
 
@@ -113,18 +112,6 @@ export function RepoCard({ repo, onToggle, onDelete, onTrigger, onCancelWorkflow
             </button>
           )}
         </div>
-      </div>
-
-      <div className="space-y-2 text-sm">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <Clock className="h-4 w-4 shrink-0" />
-          <span className="truncate">Last analyzed: {repo.lastAnalyzed ? formatDate(repo.lastAnalyzed) : 'Never'}</span>
-        </div>
-        {repo.lastCommit && (
-          <div className="text-xs text-muted-foreground truncate">
-            Last commit: {repo.lastCommit.substring(0, 20)}
-          </div>
-        )}
       </div>
 
       <div className="mt-4 pt-4 border-t border-border">
