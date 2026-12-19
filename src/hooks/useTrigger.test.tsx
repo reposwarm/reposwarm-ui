@@ -110,6 +110,34 @@ describe('useTriggerDaily toast', () => {
     expect(toast.error).toHaveBeenCalledWith('Not started: b: failed')
   })
 
+  // mayExist: the API could not tell whether the run started, or knows a
+  // duplicate is open (reposwarm-api/src/routes/investigate.ts:746-747).
+  it('lists a mayExist entry under "May have started", not under "Not started"', async () => {
+    await start({ repos: ['a', 'b', 'c'] }, {
+      status: 'started', mode: 'per_repo', started: 1,
+      runs: [
+        { repo: 'a', status: 'started' },
+        { repo: 'b', status: 'failed', mayExist: true, error: 'The workflow service (Temporal) did not answer in time; the run may have started. Check the workflow list before you try again.' },
+        { repo: 'c', status: 'failed', error: 'could not start the run (workflow service error); retry this repo' },
+      ],
+    })
+    expect(toast.error).toHaveBeenCalledWith(
+      'May have started: b: The workflow service (Temporal) did not answer in time; the run may have started. Check the workflow list before you try again.'
+    )
+    expect(toast.error).toHaveBeenCalledWith(
+      'Not started: c: could not start the run (workflow service error); retry this repo'
+    )
+  })
+
+  it('shows no "Not started" toast when the only failed entry is mayExist', async () => {
+    await start({ repos: ['a', 'b'] }, {
+      status: 'started', mode: 'per_repo', started: 1,
+      runs: [{ repo: 'a', status: 'started' }, { repo: 'b', status: 'failed', mayExist: true, error: 'a duplicate run may be open' }],
+    })
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledWith('May have started: b: a duplicate run may be open')
+  })
+
   // Without repos it is the one batch run (reposwarm-api/src/routes/investigate.ts:812-820).
   it('keeps the batch text for the daily run of all repos', async () => {
     await start(undefined, { workflowId: 'investigate-daily-1797500000000', runId: 'r1', status: 'started', sleepHours: 24, chunkSize: 10, force: false })
