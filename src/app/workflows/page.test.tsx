@@ -163,6 +163,8 @@ describe('Workflows page: the side bar and card border of a row', () => {
     ['Timed_out', 'bg-orange-500', 'border-orange-500/30'],
     ['Continued_as_new', 'bg-blue-500', 'border-blue-500/30'],
     ['Paused', 'bg-gray-400', 'border-border'],
+    // A word that is also a property of every object is still an unknown status.
+    ['constructor', 'bg-gray-400', 'border-border'],
   ]
 
   it.each(COLOURS)('%s: bar %s, border %s', async (status, bar, border) => {
@@ -175,9 +177,15 @@ describe('Workflows page: the side bar and card border of a row', () => {
     expect(borderColours).toEqual([border])
   })
 
-  it('a stale run keeps its amber bar and border, whatever its status', async () => {
+  it('a running row keeps its pulse and its glow', async () => {
+    await openRowsOfEveryStatus(['Running'])
+    expect(card('run-Running').className).toContain('shadow-sm shadow-yellow-500/5')
+    expect(card('run-Running').querySelector('.w-1.h-12')!.className).toContain('animate-pulse')
+  })
+
+  it.each(['Running', 'Timed_out'])('a stale run keeps its amber bar and border, whatever its status: %s', async (status) => {
     mockFetch.mockImplementation(async (url: string) => url.startsWith('/v1/workflows?')
-      ? json({ data: { executions: [{ ...row('run-stale', 'SomeOtherWorkflow'), stale: true }] } })
+      ? json({ data: { executions: [{ ...row('run-stale', 'SomeOtherWorkflow'), status, stale: true }] } })
       : json({ error: 'No wiki found for this repo' }, 404))
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -188,6 +196,6 @@ describe('Workflows page: the side bar and card border of a row', () => {
     // The amber background replaces bg-card, so card() does not find this one.
     const staleCard = screen.getByText('run-stale').closest('.rounded-lg') as HTMLElement
     expect(staleCard.className).toContain('border-amber-500/40')
-    expect(staleCard.querySelector('.w-1.h-12')!.className).toContain('bg-amber-500')
+    expect(staleCard.querySelector('.w-1.h-12')!.className).toContain('bg-amber-500 animate-pulse')
   })
 })
