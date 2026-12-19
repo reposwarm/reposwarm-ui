@@ -33,6 +33,20 @@ const INVESTIGATION_STEP_IDS = [
   'feature_flags',
 ] as const
 
+// Side bar and card border of a row, in the colour of its badge
+// (src/components/StatusBadge.tsx). Keyed as the badge matches: lower case,
+// no underscores.
+const ROW_COLOURS: Record<string, { bar: string; border: string }> = {
+  running: { bar: 'bg-yellow-500 animate-pulse', border: 'border-yellow-500/30 shadow-sm shadow-yellow-500/5' },
+  completed: { bar: 'bg-green-500', border: 'border-green-500/30' },
+  failed: { bar: 'bg-red-500', border: 'border-red-500/30' },
+  terminated: { bar: 'bg-purple-500', border: 'border-purple-500/20' },
+  canceled: { bar: 'bg-purple-500', border: 'border-purple-500/20' },
+  timedout: { bar: 'bg-orange-500', border: 'border-orange-500/30' },
+  continuedasnew: { bar: 'bg-blue-500', border: 'border-blue-500/30' },
+}
+const UNKNOWN_ROW_COLOURS = { bar: 'bg-gray-400', border: 'border-border' }
+
 function extractRepoName(workflowId: string): string | null {
   // investigate-single-{repoName}-{timestamp}
   const singleMatch = workflowId.match(/^investigate-single-(.+)-\d+$/)
@@ -140,8 +154,8 @@ export default function WorkflowsPage() {
             const repoName = extractRepoName(wf.workflowId)
             const isCompleted = wf.status.toLowerCase() === 'completed'
             const isRunning = wf.status.toLowerCase() === 'running'
-            const isFailed = wf.status.toLowerCase() === 'failed'
-            const isTerminated = wf.status.toLowerCase() === 'terminated'
+            const statusKey = wf.status.toLowerCase().replace(/_/g, '')
+            const colours = Object.hasOwn(ROW_COLOURS, statusKey) ? ROW_COLOURS[statusKey] : UNKNOWN_ROW_COLOURS
             const isSingle = wf.type === 'InvestigateSingleRepoWorkflow'
             const duration = runDuration(wf)
 
@@ -150,23 +164,14 @@ export default function WorkflowsPage() {
                 key={`${wf.workflowId}-${wf.runId}`}
                 className={cn(
                   'bg-card rounded-lg border p-4 lg:p-5 transition-all',
-                  wf.stale ? 'border-amber-500/40 bg-amber-500/5 shadow-sm shadow-amber-500/10' :
-                  isRunning ? 'border-yellow-500/30 shadow-sm shadow-yellow-500/5' :
-                  isCompleted ? 'border-green-500/30' :
-                  isFailed ? 'border-red-500/30' :
-                  isTerminated ? 'border-purple-500/20' :
-                  'border-border'
+                  wf.stale ? 'border-amber-500/40 bg-amber-500/5 shadow-sm shadow-amber-500/10' : colours.border
                 )}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     <div className={cn(
                       'w-1 h-12 rounded-full shrink-0',
-                      wf.stale ? 'bg-amber-500 animate-pulse' :
-                      isRunning ? 'bg-yellow-500 animate-pulse' :
-                      isCompleted ? 'bg-green-500' :
-                      isFailed ? 'bg-red-500' :
-                      'bg-purple-500'
+                      wf.stale ? 'bg-amber-500 animate-pulse' : colours.bar
                     )} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
