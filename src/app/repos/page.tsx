@@ -35,6 +35,11 @@ export default function RepositoriesPage() {
   const runningWorkflows = (workflowsData?.executions || []).filter(
     (w: WorkflowExecution) => w.status.toLowerCase() === 'running'
   )
+  // Repos with a card that says "Investigating...", not open workflows: the
+  // daily loop stays Running while it sleeps and is a run of no repo.
+  const investigatingCount = (repos || []).filter(repo =>
+    getRunningWorkflowForRepo(repo.name, runningWorkflows)
+  ).length
 
   const filteredRepos = (repos || []).filter(repo =>
     repo.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -84,8 +89,8 @@ export default function RepositoriesPage() {
             <h2 className="text-lg font-semibold pl-10 lg:pl-0">Repositories</h2>
             <span className="text-sm text-muted-foreground">
               {repos?.length || 0} total · {repos?.filter(r => r.enabled).length || 0} enabled
-              {runningWorkflows.length > 0 && (
-                <span className="ml-2 text-yellow-500">· {runningWorkflows.length} investigating</span>
+              {investigatingCount > 0 && (
+                <span className="ml-2 text-yellow-500">· {investigatingCount} investigating</span>
               )}
             </span>
           </div>
