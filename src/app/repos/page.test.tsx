@@ -72,3 +72,47 @@ describe('Repositories page: which repo shows as investigating', () => {
     expect(await investigating(repoNames, runningId)).toEqual(expected)
   })
 })
+
+describe('Repositories page: the header counts repos being investigated', () => {
+  const running = (workflowId: string, type: string) => ({
+    workflowId, runId: `run-${workflowId}`, type, status: 'Running',
+    startTime: '2026-12-19T10:00:00Z', taskQueueName: 'q', stale: false, startedAgo: '5m ago',
+  })
+  // The worker's daily loop stays Running through its 24 h sleep between cycles.
+  const dailyLoop = running('investigate-daily-1797600040000', 'InvestigateReposWorkflow')
+
+  async function renderWith(executions: unknown[]) {
+    mockFetch.mockImplementation(async (u: string) => {
+      if (u === '/v1/repos') return json({ data: ['api', 'web'].map(name => ({ name, url: `https://git.corp/${name}`, enabled: true })) })
+      return json({ data: { executions } })
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <RepositoriesPage />
+      </QueryClientProvider>
+    )
+    await screen.findByRole('heading', { name: 'api' })
+    await waitFor(() => expect(client.isFetching()).toBe(0)) // the workflow list is in too
+  }
+
+  it('says nothing about investigating while only the daily loop is open', async () => {
+    await renderWith([dailyLoop])
+    expect(screen.queryByText('Investigating...')).toBeNull()
+    expect(screen.queryByText(/investigating/)).toBeNull()
+  })
+
+  it('says 1 investigating for the daily loop plus one run of a listed repo', async () => {
+    await renderWith([dailyLoop, running('investigate-single-api-1797600001', 'InvestigateSingleRepoWorkflow')])
+    expect(screen.getAllByText('Investigating...')).toHaveLength(1)
+    expect(screen.getByText(/\d+ investigating/)).toHaveTextContent('· 1 investigating')
+  })
+
+  it('counts over the whole list, like total and enabled, while a search hides the card', async () => {
+    await renderWith([running('investigate-single-api-1797600001', 'InvestigateSingleRepoWorkflow')])
+    fireEvent.change(screen.getByPlaceholderText('Search repositories...'), { target: { value: 'web' } })
+    expect(screen.queryByRole('heading', { name: 'api' })).toBeNull()
+    expect(screen.queryByText('Investigating...')).toBeNull()
+    expect(screen.getByText(/2 total · 2 enabled/)).toHaveTextContent('· 1 investigating')
+  })
+})
