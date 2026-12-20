@@ -107,4 +107,12 @@ describe('Repositories page: the header counts repos being investigated', () => 
     expect(screen.getAllByText('Investigating...')).toHaveLength(1)
     expect(screen.getByText(/\d+ investigating/)).toHaveTextContent('· 1 investigating')
   })
+
+  it('counts over the whole list, like total and enabled, while a search hides the card', async () => {
+    await renderWith([running('investigate-single-api-1797600001', 'InvestigateSingleRepoWorkflow')])
+    fireEvent.change(screen.getByPlaceholderText('Search repositories...'), { target: { value: 'web' } })
+    expect(screen.queryByRole('heading', { name: 'api' })).toBeNull()
+    expect(screen.queryByText('Investigating...')).toBeNull()
+    expect(screen.getByText(/2 total · 2 enabled/)).toHaveTextContent('· 1 investigating')
+  })
 })
