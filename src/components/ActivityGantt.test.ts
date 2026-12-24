@@ -192,4 +192,22 @@ describe('groupActivities', () => {
     expect(activities.map((a) => a.activityType)).toEqual(['a3', 'a2', 'a1'])
     expect(activities[2]).toMatchObject({ status: 'completed', scheduledAt: undefined, durationMs: undefined })
   })
+
+  it('gives no duration when the start time cannot be read: the wait before it is not run time', () => {
+    const [activity] = groupActivities([
+      makeEvent('1', 'ActivityTaskScheduled', '2026-01-01T00:00:00Z', { activityType: { name: 'a' } }),
+      makeEvent('2', 'ActivityTaskStarted', '[truncated]', { scheduledEventId: '1' }),
+      makeEvent('3', 'ActivityTaskCompleted', '2026-01-01T00:01:05Z', { scheduledEventId: '1' }),
+    ])
+    expect(activity.durationMs).toBeUndefined()
+  })
+
+  it('sorts an activity by its start when its scheduled time cannot be read', () => {
+    const activities = groupActivities([
+      makeEvent('1', 'ActivityTaskScheduled', '[truncated]', { activityType: { name: 'first' } }),
+      makeEvent('2', 'ActivityTaskStarted', '2026-01-01T00:00:01Z', { scheduledEventId: '1' }),
+      makeEvent('3', 'ActivityTaskScheduled', '2026-01-01T00:00:09Z', { activityType: { name: 'second' } }),
+    ])
+    expect(activities.map((a) => a.activityType)).toEqual(['first', 'second'])
+  })
 })

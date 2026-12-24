@@ -19,7 +19,7 @@ const event = (eventId: string, name: string, eventTime: unknown, details: objec
   ({ eventId, eventTime, eventType: `EVENT_TYPE_ACTIVITY_TASK_${name}`, details })
 
 // Two activities; the end of the second one has the time under test.
-async function openDetail(badTime: unknown, run: object = {}) {
+async function openDetail(badTime: unknown, run: object = {}, more: object[] = []) {
   mockFetch.mockImplementation(async (url: string) => {
     if (url.endsWith('/history')) return json({ data: { events: [
       event('1', 'SCHEDULED', '2026-12-17T10:00:00Z', { activityType: { name: 'clone_repo' } }),
@@ -28,6 +28,7 @@ async function openDetail(badTime: unknown, run: object = {}) {
       event('4', 'SCHEDULED', '2026-12-17T10:00:05Z', { activityType: { name: 'save_wiki' } }),
       event('5', 'STARTED', '2026-12-17T10:00:06Z', { scheduledEventId: '4' }),
       event('6', 'COMPLETED', badTime, { scheduledEventId: '4' }),
+      ...more,
     ] } })
     return json({ data: {
       workflowId: WORKFLOW_ID, runId: 'run-1', type: 'InvestigateReposWorkflow', status: 'Running', startTime: '2026-12-17T10:00:00Z',
@@ -66,5 +67,17 @@ describe('Workflow detail: an event whose time cannot be read', () => {
   it.each(BAD_TIMES)('%s as the start of the run: shown as a dash', async (_case, time) => {
     await openDetail('2026-12-17T10:00:09Z', { startTime: time })
     expect(screen.getByText('Start Time').nextElementSibling!.textContent).toBe('—')
+  })
+
+  it('"Show errors only" lists the right events when several share the id [truncated]', async () => {
+    const cut = (name: string) => event('[truncated]', name, '[truncated]', {})
+    await openDetail('[truncated]', {}, [cut('STARTED'), cut('FAILED'), cut('STARTED'), cut('STARTED')])
+    const rows = () => screen.getAllByRole('heading', { level: 4 }).length
+    const filter = screen.getByRole('button', { name: /Show errors only/ })
+    expect(rows()).toBe(10)
+    fireEvent.click(filter)
+    expect(rows()).toBe(1)
+    fireEvent.click(filter)
+    expect(rows()).toBe(10)
   })
 })
