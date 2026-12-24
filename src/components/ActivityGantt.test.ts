@@ -180,4 +180,34 @@ describe('groupActivities', () => {
     const activities = groupActivities(events)
     expect(activities[0].displayName).toBe('Analyze With Claude Context')
   })
+
+  it('leaves out a time it cannot read, and lists such an activity last', () => {
+    const scheduled = (id: string, time: string) => makeEvent(id, 'ActivityTaskScheduled', time, { activityType: { name: `a${id}` } })
+    const activities = groupActivities([
+      scheduled('1', '[truncated]'),
+      scheduled('2', '2026-01-01T00:00:02Z'),
+      scheduled('3', '2026-01-01T00:00:01Z'),
+      makeEvent('4', 'ActivityTaskCompleted', '2026-01-01T00:00:05Z', { scheduledEventId: '1' }),
+    ])
+    expect(activities.map((a) => a.activityType)).toEqual(['a3', 'a2', 'a1'])
+    expect(activities[2]).toMatchObject({ status: 'completed', scheduledAt: undefined, durationMs: undefined })
+  })
+
+  it('gives no duration when the start time cannot be read: the wait before it is not run time', () => {
+    const [activity] = groupActivities([
+      makeEvent('1', 'ActivityTaskScheduled', '2026-01-01T00:00:00Z', { activityType: { name: 'a' } }),
+      makeEvent('2', 'ActivityTaskStarted', '[truncated]', { scheduledEventId: '1' }),
+      makeEvent('3', 'ActivityTaskCompleted', '2026-01-01T00:01:05Z', { scheduledEventId: '1' }),
+    ])
+    expect(activity.durationMs).toBeUndefined()
+  })
+
+  it('sorts an activity by its start when its scheduled time cannot be read', () => {
+    const activities = groupActivities([
+      makeEvent('1', 'ActivityTaskScheduled', '[truncated]', { activityType: { name: 'first' } }),
+      makeEvent('2', 'ActivityTaskStarted', '2026-01-01T00:00:01Z', { scheduledEventId: '1' }),
+      makeEvent('3', 'ActivityTaskScheduled', '2026-01-01T00:00:09Z', { activityType: { name: 'second' } }),
+    ])
+    expect(activities.map((a) => a.activityType)).toEqual(['first', 'second'])
+  })
 })

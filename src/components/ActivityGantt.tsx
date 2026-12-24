@@ -1,10 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { format } from 'date-fns'
 import { ChevronDown, ChevronRight, CheckCircle2, XCircle, Loader2, Clock } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatDuration } from '@/lib/utils'
+import { formatDuration, formatEventTime, parseTime } from '@/lib/utils'
 import type { WorkflowEvent } from '@/lib/types'
 
 /* ------------------------------------------------------------------ */
@@ -18,7 +17,8 @@ export interface Activity {
   /** Friendly display name */
   displayName: string
   status: 'scheduled' | 'started' | 'completed' | 'failed'
-  scheduledAt: number   // epoch-ms
+  // Times in epoch-ms; undefined when the event is not there yet or its time cannot be read.
+  scheduledAt?: number
   startedAt?: number
   completedAt?: number
   durationMs?: number
@@ -53,6 +53,20 @@ function friendlyName(activityType: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
+/** When the activity began to run; its scheduled time only when the history has no start event. */
+function startOf(act: Activity): number | undefined {
+  return act.events.some((e) => isActivityStarted(e.eventType)) ? act.startedAt : act.scheduledAt
+}
+
+/** The first time known of an activity, for its place in the list. */
+const firstTime = (act: Activity) => act.scheduledAt ?? act.startedAt
+
+function durationOf(act: Activity): number | undefined {
+  const start = startOf(act)
+  if (start === undefined || act.completedAt === undefined) return undefined
+  return act.completedAt - start
+}
+
 export function groupActivities(events: WorkflowEvent[]): Activity[] {
   const byScheduledId = new Map<string, Activity>()
 
@@ -66,7 +80,7 @@ export function groupActivities(events: WorkflowEvent[]): Activity[] {
         activityType,
         displayName: friendlyName(activityType),
         status: 'scheduled',
-        scheduledAt: new Date(ev.eventTime).getTime(),
+        scheduledAt: parseTime(ev.eventTime),
         events: [ev],
       })
     } else if (isActivityStarted(t)) {
@@ -74,7 +88,7 @@ export function groupActivities(events: WorkflowEvent[]): Activity[] {
       const act = sid ? byScheduledId.get(sid) : undefined
       if (act) {
         act.status = 'started'
-        act.startedAt = new Date(ev.eventTime).getTime()
+        act.startedAt = parseTime(ev.eventTime)
         act.events.push(ev)
       }
     } else if (isActivityCompleted(t)) {
@@ -82,8 +96,8 @@ export function groupActivities(events: WorkflowEvent[]): Activity[] {
       const act = sid ? byScheduledId.get(sid) : undefined
       if (act) {
         act.status = 'completed'
-        act.completedAt = new Date(ev.eventTime).getTime()
-        act.durationMs = act.completedAt - (act.startedAt ?? act.scheduledAt)
+        act.completedAt = parseTime(ev.eventTime)
+        act.durationMs = durationOf(act)
         act.events.push(ev)
       }
     } else if (isActivityFailed(t) || isActivityTimedOut(t)) {
@@ -91,15 +105,17 @@ export function groupActivities(events: WorkflowEvent[]): Activity[] {
       const act = sid ? byScheduledId.get(sid) : undefined
       if (act) {
         act.status = 'failed'
-        act.completedAt = new Date(ev.eventTime).getTime()
-        act.durationMs = act.completedAt - (act.startedAt ?? act.scheduledAt)
+        act.completedAt = parseTime(ev.eventTime)
+        act.durationMs = durationOf(act)
         act.events.push(ev)
       }
     }
   }
 
-  // Sort by scheduledAt ascending
-  return Array.from(byScheduledId.values()).sort((a, b) => a.scheduledAt - b.scheduledAt)
+  // Sort by first time ascending, activities without a time last
+  return Array.from(byScheduledId.values()).sort(
+    (a, b) => (firstTime(a) ?? Number.MAX_VALUE) - (firstTime(b) ?? Number.MAX_VALUE)
+  )
 }
 
 /* ------------------------------------------------------------------ */
@@ -112,18 +128,21 @@ interface BarLayout {
 }
 
 function computeBarLayouts(activities: Activity[]): Map<string, BarLayout> {
-  if (activities.length === 0) return new Map()
+  const isTime = (t: number | undefined) => t !== undefined
+  const starts = activities.map(firstTime).filter(isTime)
+  const ends = activities.map((a) => a.completedAt ?? a.startedAt ?? a.scheduledAt).filter(isTime)
+  if (starts.length === 0) return new Map()
 
-  const minTs = Math.min(...activities.map((a) => a.scheduledAt))
-  const maxTs = Math.max(
-    ...activities.map((a) => a.completedAt ?? a.startedAt ?? a.scheduledAt)
-  )
+  const minTs = Math.min(...starts)
+  const maxTs = Math.max(...ends)
   const span = maxTs - minTs || 1 // avoid div-by-zero
 
   const layouts = new Map<string, BarLayout>()
   for (const act of activities) {
-    const start = act.startedAt ?? act.scheduledAt
-    const end = act.completedAt ?? Date.now()
+    const start = startOf(act)
+    const isDone = act.status === 'completed' || act.status === 'failed'
+    const end = act.completedAt ?? (isDone ? undefined : Date.now())
+    if (start === undefined || end === undefined) continue // no bar without its times
     const leftPct = ((start - minTs) / span) * 100
     const widthPct = Math.max(((end - start) / span) * 100, 0.5) // min visible width
     layouts.set(act.scheduledEventId, { leftPct, widthPct })
@@ -160,7 +179,7 @@ function ActivityRow({
   bar,
 }: {
   activity: Activity
-  bar: BarLayout
+  bar?: BarLayout
 }) {
   const [expanded, setExpanded] = useState(false)
 
@@ -195,10 +214,12 @@ function ActivityRow({
           {/* Track */}
           <div className="absolute inset-0 rounded-full bg-muted/30" />
           {/* Bar */}
-          <div
-            className={cn('absolute top-0 bottom-0 rounded-full', barColorClass[activity.status])}
-            style={{ left: `${bar.leftPct}%`, width: `${bar.widthPct}%` }}
-          />
+          {bar && (
+            <div
+              className={cn('absolute top-0 bottom-0 rounded-full', barColorClass[activity.status])}
+              style={{ left: `${bar.leftPct}%`, width: `${bar.widthPct}%` }}
+            />
+          )}
         </div>
 
         {/* Duration badge */}
@@ -228,7 +249,7 @@ function ActivityRow({
                   {formatEventTypeShort(ev.eventType)}
                 </span>
                 <span className="text-muted-foreground ml-auto shrink-0">
-                  {format(new Date(ev.eventTime), 'HH:mm:ss.SSS')}
+                  {formatEventTime(ev.eventTime, 'HH:mm:ss.SSS')}
                 </span>
               </div>
             )
@@ -317,7 +338,7 @@ export function ActivityGantt({ events, isRunning }: ActivityGanttProps) {
           <ActivityRow
             key={act.scheduledEventId}
             activity={act}
-            bar={barLayouts.get(act.scheduledEventId)!}
+            bar={barLayouts.get(act.scheduledEventId)}
           />
         ))}
       </div>

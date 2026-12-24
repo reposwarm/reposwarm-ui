@@ -1,6 +1,5 @@
-import { format } from 'date-fns'
 import { Circle, CheckCircle, XCircle, Clock, AlertCircle, ChevronDown, ChevronRight } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, formatEventTime } from '@/lib/utils'
 import { useState } from 'react'
 
 interface TimelineEventProps {
@@ -141,7 +140,7 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
                 {formatEventType(event.eventType)}
               </h4>
               <span className="text-xs text-muted-foreground shrink-0 ml-2">
-                {format(new Date(event.eventTime), 'MMM d, HH:mm:ss')}
+                {formatEventTime(event.eventTime, 'MMM d, HH:mm:ss')}
               </span>
             </div>
           </div>
