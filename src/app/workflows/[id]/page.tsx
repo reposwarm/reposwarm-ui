@@ -394,12 +394,12 @@ export default function WorkflowDetailPage() {
           })()}
         </div>
         <div className="space-y-2">
-          {(showErrorsOnly
-            ? (history?.events ?? []).filter(e => /fail/i.test(e.eventType))
-            : (history?.events ?? [])
-          ).map((event, index, arr) => (
+          {/* The key is the place in the history: ids can repeat ([truncated]). */}
+          {(history?.events ?? []).map((event, place) => ({ event, place }))
+            .filter(({ event }) => !showErrorsOnly || /fail/i.test(event.eventType))
+            .map(({ event, place }, index, arr) => (
             <TimelineEvent
-              key={event.eventId}
+              key={place}
               event={event}
               isLast={index === arr.length - 1}
             />

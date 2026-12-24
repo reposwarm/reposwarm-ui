@@ -53,8 +53,16 @@ function friendlyName(activityType: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
+/** When the activity began to run; its scheduled time only when the history has no start event. */
+function startOf(act: Activity): number | undefined {
+  return act.events.some((e) => isActivityStarted(e.eventType)) ? act.startedAt : act.scheduledAt
+}
+
+/** The first time known of an activity, for its place in the list. */
+const firstTime = (act: Activity) => act.scheduledAt ?? act.startedAt
+
 function durationOf(act: Activity): number | undefined {
-  const start = act.startedAt ?? act.scheduledAt
+  const start = startOf(act)
   if (start === undefined || act.completedAt === undefined) return undefined
   return act.completedAt - start
 }
@@ -104,9 +112,9 @@ export function groupActivities(events: WorkflowEvent[]): Activity[] {
     }
   }
 
-  // Sort by scheduledAt ascending, activities without a time last
+  // Sort by first time ascending, activities without a time last
   return Array.from(byScheduledId.values()).sort(
-    (a, b) => (a.scheduledAt ?? Number.MAX_VALUE) - (b.scheduledAt ?? Number.MAX_VALUE)
+    (a, b) => (firstTime(a) ?? Number.MAX_VALUE) - (firstTime(b) ?? Number.MAX_VALUE)
   )
 }
 
@@ -121,7 +129,7 @@ interface BarLayout {
 
 function computeBarLayouts(activities: Activity[]): Map<string, BarLayout> {
   const isTime = (t: number | undefined) => t !== undefined
-  const starts = activities.map((a) => a.scheduledAt ?? a.startedAt).filter(isTime)
+  const starts = activities.map(firstTime).filter(isTime)
   const ends = activities.map((a) => a.completedAt ?? a.startedAt ?? a.scheduledAt).filter(isTime)
   if (starts.length === 0) return new Map()
 
@@ -131,7 +139,7 @@ function computeBarLayouts(activities: Activity[]): Map<string, BarLayout> {
 
   const layouts = new Map<string, BarLayout>()
   for (const act of activities) {
-    const start = act.startedAt ?? act.scheduledAt
+    const start = startOf(act)
     const isDone = act.status === 'completed' || act.status === 'failed'
     const end = act.completedAt ?? (isDone ? undefined : Date.now())
     if (start === undefined || end === undefined) continue // no bar without its times
