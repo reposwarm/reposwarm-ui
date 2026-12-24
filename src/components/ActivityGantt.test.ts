@@ -180,4 +180,16 @@ describe('groupActivities', () => {
     const activities = groupActivities(events)
     expect(activities[0].displayName).toBe('Analyze With Claude Context')
   })
+
+  it('leaves out a time it cannot read, and lists such an activity last', () => {
+    const scheduled = (id: string, time: string) => makeEvent(id, 'ActivityTaskScheduled', time, { activityType: { name: `a${id}` } })
+    const activities = groupActivities([
+      scheduled('1', '[truncated]'),
+      scheduled('2', '2026-01-01T00:00:02Z'),
+      scheduled('3', '2026-01-01T00:00:01Z'),
+      makeEvent('4', 'ActivityTaskCompleted', '2026-01-01T00:00:05Z', { scheduledEventId: '1' }),
+    ])
+    expect(activities.map((a) => a.activityType)).toEqual(['a3', 'a2', 'a1'])
+    expect(activities[2]).toMatchObject({ status: 'completed', scheduledAt: undefined, durationMs: undefined })
+  })
 })
