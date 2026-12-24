@@ -1,4 +1,5 @@
 import { type ClassValue, clsx } from 'clsx'
+import { format } from 'date-fns'
 import { twMerge } from 'tailwind-merge'
 import { WorkflowType } from '@/lib/types'
 
@@ -13,11 +14,25 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(ms / 3600000)}h ${Math.floor((ms % 3600000) / 60000)}m`
 }
 
+/** A time from the API in epoch ms; undefined when it is missing or no time (such as `[truncated]`). */
+export function parseTime(time: string | null | undefined): number | undefined {
+  const ms = time ? new Date(time).getTime() : NaN
+  return Number.isNaN(ms) ? undefined : ms
+}
+
+/** The time of an event, by a date-fns pattern; '' when it cannot be read. */
+export function formatEventTime(time: string | null | undefined, pattern: string): string {
+  const ms = parseTime(time)
+  return ms === undefined ? '' : format(ms, pattern)
+}
+
 /** How long a closed run took, in ms. Undefined while it runs: the API sends no duration. */
 export function runDuration(run: { startTime: string; closeTime?: string }): number | undefined {
   if (!run.closeTime) return undefined
-  const ms = new Date(run.closeTime).getTime() - new Date(run.startTime).getTime()
-  return ms >= 0 ? ms : undefined
+  const start = parseTime(run.startTime)
+  const end = parseTime(run.closeTime)
+  if (start === undefined || end === undefined || end < start) return undefined
+  return end - start
 }
 
 export const WORKFLOW_TYPE_LABELS: Record<WorkflowType, string> = {
@@ -30,9 +45,11 @@ export function workflowTypeLabel(type: string): string {
   return WORKFLOW_TYPE_LABELS[type as WorkflowType] ?? type
 }
 
-export function formatDate(date: string | Date): string {
-  const d = new Date(date)
-  return d.toLocaleDateString('en-US', {
+/** Date and time for a reader; a dash when it cannot be read. */
+export function formatDate(date: string): string {
+  const ms = parseTime(date)
+  if (ms === undefined) return '—'
+  return new Date(ms).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
