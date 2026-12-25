@@ -58,7 +58,8 @@ export function useTerminateWorkflow() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workflows'] })
       queryClient.invalidateQueries({ queryKey: ['workflow'] })
-      queryClient.invalidateQueries({ queryKey: ['workflow-history'] })
+      // The run page loads the history itself when it sees the run stop.
+      queryClient.invalidateQueries({ queryKey: ['workflow-history'], refetchType: 'none' })
     }
   })
 }

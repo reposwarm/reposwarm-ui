@@ -157,8 +157,8 @@ export default function WorkflowDetailPage() {
   const [showStackTrace, setShowStackTrace] = useState(false)
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
 
-  const { data: workflow, isLoading: workflowLoading } = useWorkflow(workflowId)
-  const { data: history, isLoading: historyLoading, refetch: loadHistory } = useWorkflowHistory(workflowId)
+  const { data: workflow, isLoading: workflowLoading, dataUpdatedAt: runLoadedAt } = useWorkflow(workflowId)
+  const { data: history, isLoading: historyLoading, dataUpdatedAt: historyLoadedAt, refetch: loadHistory } = useWorkflowHistory(workflowId)
   const terminateWorkflow = useTerminateWorkflow()
   // The Temporal UI link needs the namespace the API uses.
   const { data: health } = useQuery<SystemHealth>({
@@ -167,15 +167,24 @@ export default function WorkflowDetailPage() {
   })
   const namespace = health?.temporal?.namespace || 'default'
 
-  // The history is not polled once a run has stopped, and never for a daily run. So load it
-  // again when the run stops, and when the next daily run takes over (a new run id).
+  // The history is not polled once a run has stopped, and never for a daily run. So it is out of
+  // date when the run stops, and when the next daily run takes over (a new run id). Then load it
+  // again; if that fails, the next answer about the run brings another try.
   const isOpen = !!workflow && isOpenRun(workflow.status)
   const runState = workflow && `${workflow.runId} ${isOpen ? 'open' : 'stopped'}`
   const lastRunState = useRef(runState)
+  const outdatedHistory = useRef(0) // when the history that is out of date was loaded
   useEffect(() => {
-    if (lastRunState.current && lastRunState.current !== runState) loadHistory()
-    lastRunState.current = runState
-  }, [runState, loadHistory])
+    lastRunState.current ??= runState
+    if (!runState || !historyLoadedAt) return
+    if (lastRunState.current !== runState) {
+      lastRunState.current = runState
+      outdatedHistory.current = historyLoadedAt
+      loadHistory()
+    } else if (outdatedHistory.current === historyLoadedAt) {
+      loadHistory({ cancelRefetch: false }) // a slow answer may still be on its way
+    }
+  }, [runState, runLoadedAt, historyLoadedAt, loadHistory])
 
   const handleTerminate = async () => {
     try {
