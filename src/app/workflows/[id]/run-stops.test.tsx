@@ -150,7 +150,7 @@ describe('Workflow detail: a run stops while its page is open', () => {
     expect(lastEvent()).toMatch(/Failed/)
   })
 
-  it('a page without a history stays on screen', async () => {
+  it('a page whose history never loaded stays on screen, and shows it after the stop', async () => {
     historyFails = true
     await openPage()
     historyTakes = 10 * SECOND
@@ -158,6 +158,9 @@ describe('Workflow detail: a run stops while its page is open', () => {
     await wait(SECOND)
     expect(screen.queryByText('Loading workflow details...')).toBeNull()
     expect(screen.getByText('Terminated')).toBeTruthy()
+    historyFails = false
+    await wait(MINUTE)
+    expect(lastEvent()).toMatch(/Terminated/)
   })
 
   it('the next daily run takes over: its events show', async () => {
@@ -175,6 +178,13 @@ describe('Workflow detail: a run stops while its page is open', () => {
     await wait(31 * SECOND)
     expect(screen.getByText('Paused')).toBeTruthy()
     expectTrueBars()
+  })
+
+  it('a history that never loaded is not asked for again while nothing changes', async () => {
+    historyFails = true
+    await openPage()
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBe(1)
   })
 
   it('the history is asked for once more when the run stops, and not while nothing changes', async () => {
