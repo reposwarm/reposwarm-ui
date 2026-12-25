@@ -198,9 +198,9 @@ function ActivityRow({
           : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
         <StatusIcon status={activity.status} />
 
-        {/* Activity name — truncate */}
+        {/* Activity name: whole on a phone, else one line, cut when too long */}
         <span className={cn(
-          'text-sm font-medium truncate min-w-0 flex-shrink',
+          'text-sm font-medium sm:truncate min-w-0 flex-shrink',
           activity.status === 'failed' && 'text-red-400',
           activity.status === 'completed' && 'text-green-400',
           activity.status === 'started' && 'text-blue-400',
@@ -209,8 +209,8 @@ function ActivityRow({
           {activity.displayName}
         </span>
 
-        {/* Gantt bar — flexible middle area */}
-        <div className="flex-1 h-5 relative mx-2 min-w-[120px]">
+        {/* Gantt bar — flexible middle area; a phone has no room for it */}
+        <div className="hidden sm:block flex-1 h-5 relative mx-2 min-w-[120px]">
           {/* Track */}
           <div className="absolute inset-0 rounded-full bg-muted/30" />
           {/* Bar */}
@@ -223,7 +223,7 @@ function ActivityRow({
         </div>
 
         {/* Duration badge */}
-        <span className="text-xs text-muted-foreground tabular-nums shrink-0 w-16 text-right">
+        <span className="text-xs text-muted-foreground tabular-nums shrink-0 w-16 ml-auto text-right">
           {activity.durationMs != null ? formatDuration(activity.durationMs) : '—'}
         </span>
       </button>

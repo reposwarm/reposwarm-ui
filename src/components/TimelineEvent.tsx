@@ -121,7 +121,7 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
           <div className="w-px bg-border flex-1 mt-2" />
         )}
       </div>
-      <div className="flex-1 pb-8">
+      <div className="flex-1 min-w-0 pb-8">
         <div
           className={cn(
             'bg-card rounded-lg border transition-colors',
