@@ -158,7 +158,7 @@ export default function WorkflowDetailPage() {
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
 
   const { data: workflow, isLoading: workflowLoading, dataUpdatedAt: runLoadedAt } = useWorkflow(workflowId)
-  const { data: history, isLoading: historyLoading, dataUpdatedAt: historyLoadedAt, refetch: loadHistory } = useWorkflowHistory(workflowId)
+  const { data: history, isFetched: historyAnswered, dataUpdatedAt: historyLoadedAt, refetch: loadHistory } = useWorkflowHistory(workflowId)
   const terminateWorkflow = useTerminateWorkflow()
   // The Temporal UI link needs the namespace the API uses.
   const { data: health } = useQuery<SystemHealth>({
@@ -173,10 +173,10 @@ export default function WorkflowDetailPage() {
   const isOpen = !!workflow && isOpenRun(workflow.status)
   const runState = workflow && `${workflow.runId} ${isOpen ? 'open' : 'stopped'}`
   const lastRunState = useRef(runState)
-  const outdatedHistory = useRef(0) // when the history that is out of date was loaded
+  const outdatedHistory = useRef(-1) // when the history that is out of date was loaded (0: never)
   useEffect(() => {
     lastRunState.current ??= runState
-    if (!runState || !historyLoadedAt) return
+    if (!runState || !historyAnswered) return
     if (lastRunState.current !== runState) {
       lastRunState.current = runState
       outdatedHistory.current = historyLoadedAt
@@ -184,7 +184,7 @@ export default function WorkflowDetailPage() {
     } else if (outdatedHistory.current === historyLoadedAt) {
       loadHistory({ cancelRefetch: false }) // a slow answer may still be on its way
     }
-  }, [runState, runLoadedAt, historyLoadedAt, loadHistory])
+  }, [runState, runLoadedAt, historyAnswered, historyLoadedAt, loadHistory])
 
   const handleTerminate = async () => {
     try {
@@ -200,7 +200,7 @@ export default function WorkflowDetailPage() {
     }
   }
 
-  if (workflowLoading || historyLoading) {
+  if (workflowLoading || !historyAnswered) {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-muted-foreground">Loading workflow details...</div>
