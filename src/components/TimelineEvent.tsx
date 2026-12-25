@@ -53,7 +53,7 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
       const stackTrace = failure.stackTrace
 
       return (
-        <div className="mt-3 p-3 bg-red-950/20 rounded border border-red-800/40">
+        <div className="mt-3 p-3 bg-red-950/20 rounded border border-red-800/40 break-words">
           <p className="text-sm font-medium text-red-400">
             {mainMessage || 'Unknown error'}
           </p>
@@ -121,7 +121,7 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
           <div className="w-px bg-border flex-1 mt-2" />
         )}
       </div>
-      <div className="flex-1 pb-8">
+      <div className="flex-1 min-w-0 pb-8">
         <div
           className={cn(
             'bg-card rounded-lg border transition-colors',

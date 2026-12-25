@@ -19,7 +19,7 @@ export function JsonViewer({ data, className, defaultExpanded = false }: JsonVie
 
   if (typeof data !== 'object') {
     return (
-      <span className={cn('text-primary', className)}>
+      <span className={cn('text-primary [overflow-wrap:anywhere]', className)}>
         {JSON.stringify(data)}
       </span>
     )
