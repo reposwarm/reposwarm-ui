@@ -132,9 +132,9 @@ function computeBarLayouts(activities: Activity[], openUntil: number | undefined
   const isTime = (t: number | undefined) => t !== undefined
   const isDone = (act: Activity) => act.status === 'completed' || act.status === 'failed'
   const endOf = (act: Activity) => act.completedAt ?? (isDone(act) ? undefined : openUntil)
-  const starts = activities.map(firstTime).filter(isTime)
-  // The scale reaches the end of every bar, open ones too, so no bar leaves its track.
-  const ends = activities.flatMap((a) => [a.scheduledAt, a.startedAt, endOf(a)]).filter(isTime)
+  // The scale holds the start and end of every bar, open ones too, so no bar leaves its track.
+  const starts = activities.flatMap((a) => [a.scheduledAt, a.startedAt]).filter(isTime)
+  const ends = [...starts, ...activities.map(endOf).filter(isTime)]
   if (starts.length === 0) return new Map()
 
   const minTs = Math.min(...starts)
