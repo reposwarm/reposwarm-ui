@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import WorkflowDetailPage from './page'
+
+const WORKFLOW_ID = 'investigate-daily-1797500000000'
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ id: WORKFLOW_ID }),
+  useRouter: () => ({ push: vi.fn() }),
+}))
+vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
+
+const mockFetch = global.fetch as ReturnType<typeof vi.fn>
+const SECOND = 1000
+const MINUTE = 60 * SECOND
+const NOW = Date.parse('2026-12-25T10:00:00Z')
+const minutesAgo = (m: number) => new Date(NOW - m * MINUTE).toISOString()
+
+const event = (eventId: string, name: string, eventTime: string, details: object = {}) =>
+  ({ eventId, eventTime, eventType: `EVENT_TYPE_${name}`, details })
+
+// 27 minutes in: analyze took 25, clone has been open for 2.
+const OPEN_HISTORY = [
+  event('1', 'ACTIVITY_TASK_SCHEDULED', minutesAgo(27), { activityType: { name: 'analyze' } }),
+  event('2', 'ACTIVITY_TASK_STARTED', minutesAgo(27), { scheduledEventId: '1' }),
+  event('3', 'ACTIVITY_TASK_COMPLETED', minutesAgo(2), { scheduledEventId: '1' }),
+  event('4', 'ACTIVITY_TASK_SCHEDULED', minutesAgo(2), { activityType: { name: 'clone' } }),
+  event('5', 'ACTIVITY_TASK_STARTED', minutesAgo(2), { scheduledEventId: '4' }),
+]
+
+// The stand-in API: what it answers now, and how often the history was asked for.
+let run: Record<string, unknown>
+let events: object[]
+let historyFails: boolean
+let historyCalls: number
+
+function stopRun(status: string) {
+  const closeTime = new Date().toISOString()
+  run = { ...run, status, closeTime }
+  events = [...events, event('6', `WORKFLOW_EXECUTION_${status.toUpperCase()}`, closeTime)]
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+async function openPage() {
+  // The options of src/components/Providers.tsx
+  const queries = { staleTime: 5 * SECOND, refetchInterval: 30 * SECOND, retry: false }
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries } })}>
+      <WorkflowDetailPage />
+    </QueryClientProvider>
+  )
+  await wait(100)
+}
+
+/** Where the bar of an activity starts and ends, in % of its track. */
+function barOf(name: string) {
+  const bar = screen.getByText(name).closest('button')!.querySelector<HTMLElement>('[style]')!
+  const left = parseFloat(bar.style.left)
+  return { left, right: left + parseFloat(bar.style.width) }
+}
+
+function expectTrueBars() {
+  expect(barOf('Analyze').right).toBeCloseTo((100 * 25) / 27, 0)
+  expect(barOf('Clone').left).toBeCloseTo((100 * 25) / 27, 0)
+  expect(barOf('Clone').right).toBeCloseTo(100)
+}
+
+const lastEvent = () => screen.getAllByRole('heading', { level: 4 }).at(-1)!.textContent
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(NOW)
+  run = {
+    workflowId: WORKFLOW_ID, runId: 'run-1', type: 'InvestigateReposWorkflow', status: 'Running',
+    startTime: minutesAgo(27), taskQueueName: 'investigate-task-queue', stale: false, startedAgo: '27m ago',
+  }
+  events = OPEN_HISTORY
+  historyFails = false
+  historyCalls = 0
+  mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      stopRun('Terminated')
+      return json({ data: { terminated: true } })
+    }
+    if (!url.endsWith('/history')) return json({ data: run })
+    historyCalls++
+    return historyFails ? json({ error: 'Temporal is busy' }, 503) : json({ data: { events } })
+  })
+})
+afterEach(() => { vi.useRealTimers() })
+
+describe('Workflow detail: a run stops while its page is open', () => {
+  it('Terminate: the bars keep their size and the last event shows', async () => {
+    await openPage()
+    expectTrueBars()
+    fireEvent.click(screen.getByText('Terminate'))
+    fireEvent.click(screen.getAllByText('Terminate').at(-1)!) // the modal's confirm button
+    await wait(SECOND)
+    expect(lastEvent()).toMatch(/Terminated/)
+    expectTrueBars()
+  })
+
+  it.each(['Completed', 'Failed', 'Timed_out', 'Terminated', 'Canceled'])('it ends by itself (%s): the same', async (status) => {
+    await openPage()
+    stopRun(status)
+    await wait(31 * SECOND)
+    expect(lastEvent()).toMatch(new RegExp(status.replace('_', ' '), 'i'))
+    expectTrueBars()
+  })
+
+  it('the bars keep their size when the last events do not load', async () => {
+    await openPage()
+    historyFails = true
+    stopRun('Failed')
+    await wait(31 * SECOND)
+    expectTrueBars()
+  })
+
+  it('the next daily run takes over: its events show', async () => {
+    await openPage()
+    run = { ...run, runId: 'run-2', startTime: minutesAgo(0) }
+    events = [event('1', 'WORKFLOW_EXECUTION_STARTED', minutesAgo(0))]
+    await wait(31 * SECOND)
+    expect(lastEvent()).toMatch(/Workflow Execution Started/i)
+    expect(screen.queryByText('Clone')).toBeNull()
+  })
+
+  it('a paused run has not stopped: its open bar keeps its size', async () => {
+    await openPage()
+    run = { ...run, status: 'Paused' }
+    await wait(31 * SECOND)
+    expect(screen.getByText('Paused')).toBeTruthy()
+    expectTrueBars()
+  })
+
+  it('the history is asked for once more when the run stops, and not while nothing changes', async () => {
+    await openPage()
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBe(1)
+    stopRun('Completed')
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBe(2)
+  })
+})
