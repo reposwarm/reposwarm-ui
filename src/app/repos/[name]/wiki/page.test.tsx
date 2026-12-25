@@ -38,8 +38,13 @@ async function openWiki(createdAt: string) {
 
 describe('Wiki page: Last updated', () => {
   it('shows when the open section was made, from the section list', async () => {
-    await openWiki('2026-12-17T10:00:00.000Z')
-    expect(screen.getByText(`Last updated: ${new Date('2026-12-17T10:00:00.000Z').toLocaleString()}`)).toBeInTheDocument()
+    await openWiki('2026-12-17T10:00:00')
+    expect(screen.getByText('Last updated: Dec 17, 2026, 10:00 AM')).toBeInTheDocument()
+  })
+
+  it('shows a dash for a date that cannot be read', async () => {
+    await openWiki('not-a-date')
+    expect(screen.getByText('Last updated: —')).toBeInTheDocument()
   })
 
   it('shows no line when the list has no date for the section', async () => {
