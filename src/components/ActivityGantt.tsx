@@ -130,10 +130,14 @@ interface BarLayout {
   widthPct: number
 }
 
-function computeBarLayouts(activities: Activity[]): Map<string, BarLayout> {
+/** `openUntil`: where the bar of an activity that has not ended stops. */
+function computeBarLayouts(activities: Activity[], openUntil: number | undefined): Map<string, BarLayout> {
   const isTime = (t: number | undefined) => t !== undefined
-  const starts = activities.map(firstTime).filter(isTime)
-  const ends = activities.map((a) => a.completedAt ?? a.startedAt ?? a.scheduledAt).filter(isTime)
+  const isDone = (act: Activity) => act.status === 'completed' || act.status === 'failed'
+  const endOf = (act: Activity) => act.completedAt ?? (isDone(act) ? undefined : openUntil)
+  // The scale holds the start and end of every bar, open ones too, so no bar leaves its track.
+  const starts = activities.flatMap((a) => [a.scheduledAt, a.startedAt]).filter(isTime)
+  const ends = [...starts, ...activities.map(endOf).filter(isTime)]
   if (starts.length === 0) return new Map()
 
   const minTs = Math.min(...starts)
@@ -143,11 +147,10 @@ function computeBarLayouts(activities: Activity[]): Map<string, BarLayout> {
   const layouts = new Map<string, BarLayout>()
   for (const act of activities) {
     const start = startOf(act)
-    const isDone = act.status === 'completed' || act.status === 'failed'
-    const end = act.completedAt ?? (isDone ? undefined : Date.now())
+    const end = endOf(act)
     if (start === undefined || end === undefined) continue // no bar without its times
-    const leftPct = ((start - minTs) / span) * 100
     const widthPct = Math.max(((end - start) / span) * 100, 0.5) // min visible width
+    const leftPct = Math.min(((start - minTs) / span) * 100, 100 - widthPct)
     layouts.set(act.scheduledEventId, { leftPct, widthPct })
   }
   return layouts
@@ -283,12 +286,19 @@ function ActivityRow({
 
 interface ActivityGanttProps {
   events: WorkflowEvent[]
-  isRunning?: boolean
+  /** The run can still go on: it is running or paused. */
+  isOpen?: boolean
+  /** When the run stopped. */
+  closeTime?: string
 }
 
-export function ActivityGantt({ events, isRunning }: ActivityGanttProps) {
+export function ActivityGantt({ events, isOpen, closeTime }: ActivityGanttProps) {
   const activities = useMemo(() => groupActivities(events), [events])
-  const barLayouts = useMemo(() => computeBarLayouts(activities), [activities])
+  const barLayouts = useMemo(() => {
+    // Nothing ran after a run stopped. The last event is second choice: it can be older than the stop.
+    const openUntil = isOpen ? Date.now() : parseTime(closeTime) ?? parseTime(events.at(-1)?.eventTime)
+    return computeBarLayouts(activities, openUntil)
+  }, [activities, events, isOpen, closeTime])
 
   if (activities.length === 0) return null
 
