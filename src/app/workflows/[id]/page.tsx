@@ -202,18 +202,19 @@ export default function WorkflowDetailPage() {
   const duration = runDuration(workflow)
 
   return (
-    <div className="space-y-6">
+    // break-words: a long word (a queue name, an error) breaks instead of widening the page
+    <div className="space-y-6 break-words">
       {/* Header */}
       <div className="bg-card rounded-lg border border-border p-6">
-        <div className="flex items-center gap-4 mb-4">
+        <div className="flex flex-wrap items-center gap-4 mb-4">
           <button
             onClick={() => router.push('/workflows')}
             className="p-2 hover:bg-accent rounded-lg transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
-          <div className="flex-1">
-            <h1 className="text-2xl font-semibold font-mono">{workflow.workflowId}</h1>
+          <div className="min-w-0 flex-1 basis-60">
+            <h1 className="text-lg sm:text-2xl font-semibold font-mono">{workflow.workflowId}</h1>
             <div className="flex items-center gap-4 mt-2 flex-wrap">
               <StatusBadge status={workflow.status} />
               {workflow.stale && (

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, CheckCircle2, XCircle, Loader2, Clock } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatDuration, formatEventTime, parseTime } from '@/lib/utils'
+import { formatDuration, formatEventTime, formatEventType, parseTime } from '@/lib/utils'
 import type { WorkflowEvent } from '@/lib/types'
 
 /* ------------------------------------------------------------------ */
@@ -201,9 +201,9 @@ function ActivityRow({
           : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
         <StatusIcon status={activity.status} />
 
-        {/* Activity name — truncate */}
+        {/* Activity name: whole on a phone, else one line, cut when too long */}
         <span className={cn(
-          'text-sm font-medium truncate min-w-0 flex-shrink',
+          'text-sm font-medium sm:truncate min-w-0 flex-shrink',
           activity.status === 'failed' && 'text-red-400',
           activity.status === 'completed' && 'text-green-400',
           activity.status === 'started' && 'text-blue-400',
@@ -212,8 +212,8 @@ function ActivityRow({
           {activity.displayName}
         </span>
 
-        {/* Gantt bar — flexible middle area */}
-        <div className="flex-1 h-5 relative mx-2 min-w-[120px]">
+        {/* Gantt bar — flexible middle area; a phone has no room for it */}
+        <div className="hidden sm:block flex-1 h-5 relative mx-2 min-w-[120px]">
           {/* Track */}
           <div className="absolute inset-0 rounded-full bg-muted/30" />
           {/* Bar */}
@@ -226,7 +226,7 @@ function ActivityRow({
         </div>
 
         {/* Duration badge */}
-        <span className="text-xs text-muted-foreground tabular-nums shrink-0 w-16 text-right">
+        <span className="text-xs text-muted-foreground tabular-nums shrink-0 w-16 ml-auto text-right">
           {activity.durationMs != null ? formatDuration(activity.durationMs) : '—'}
         </span>
       </button>
@@ -241,7 +241,7 @@ function ActivityRow({
               <div
                 key={ev.eventId}
                 className={cn(
-                  'flex items-center gap-3 text-xs py-1.5 px-2 rounded',
+                  'flex flex-wrap items-center gap-x-3 text-xs py-1.5 px-2 rounded',
                   isFailed ? 'bg-red-500/10' : 'bg-background/50',
                 )}
               >
@@ -249,7 +249,7 @@ function ActivityRow({
                   #{ev.eventId}
                 </span>
                 <span className={cn('font-medium', isFailed && 'text-red-400')}>
-                  {formatEventTypeShort(ev.eventType)}
+                  {formatEventType(ev.eventType).replace(/^Activity Task /, '')}
                 </span>
                 <span className="text-muted-foreground ml-auto shrink-0">
                   {formatEventTime(ev.eventTime, 'HH:mm:ss.SSS')}
@@ -278,25 +278,6 @@ function ActivityRow({
       )}
     </div>
   )
-}
-
-function formatEventTypeShort(eventType: string): string {
-  // "ActivityTaskScheduled" → "Scheduled"
-  // "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED" → "Scheduled"
-  const cleaned = eventType
-    .replace(/^EVENT_TYPE_/, '')
-    .replace(/^ACTIVITY_TASK_/, '')
-    .replace(/^ActivityTask/, '')
-  if (!cleaned) return eventType
-  // If it was UPPER_CASE, titlecase it
-  if (cleaned.includes('_')) {
-    return cleaned
-      .split('_')
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-      .join(' ')
-  }
-  // PascalCase → add spaces
-  return cleaned.replace(/([A-Z])/g, ' $1').trim()
 }
 
 /* ------------------------------------------------------------------ */

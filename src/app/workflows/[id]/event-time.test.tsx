@@ -50,7 +50,7 @@ describe('Workflow detail: an event whose time cannot be read', () => {
   it.each(BAD_TIMES)('%s: the page loads and shows the event without a time', async (_case, time) => {
     const page = await openDetail(time)
     const title = screen.getAllByRole('heading', { level: 4 }).at(-1)!
-    expect(title.textContent).toMatch(/COMPLETED|C O M P L E T E D/)
+    expect(title.textContent).toBe('Activity Task Completed')
     expect(title.nextElementSibling!.textContent).toBe('')
     // The activity: done, no duration, and no bar with a made-up length.
     const row = screen.getByText('Save Wiki').closest('button')!

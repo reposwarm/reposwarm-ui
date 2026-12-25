@@ -26,6 +26,12 @@ export function formatEventTime(time: string | null | undefined, pattern: string
   return ms === undefined ? '' : format(ms, pattern)
 }
 
+/** An event type in plain words: EVENT_TYPE_ACTIVITY_TASK_FAILED and ActivityTaskFailed are both "Activity Task Failed". */
+export function formatEventType(type: string): string {
+  if (!type.startsWith('EVENT_TYPE_')) return type.replace(/([a-z])([A-Z])/g, '$1 $2')
+  return type.slice('EVENT_TYPE_'.length).split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')
+}
+
 /** How long a closed run took, in ms. Undefined while it runs: the API sends no duration. */
 export function runDuration(run: { startTime: string; closeTime?: string }): number | undefined {
   if (!run.closeTime) return undefined
