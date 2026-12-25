@@ -10,9 +10,9 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { TimelineEvent } from '@/components/TimelineEvent'
 import { ActivityGantt } from '@/components/ActivityGantt'
 import { JsonViewer } from '@/components/JsonViewer'
-import { formatDate, formatDuration, runDuration, workflowTypeLabel } from '@/lib/utils'
+import { formatDate, formatDuration, isOpenRun, runDuration, workflowTypeLabel } from '@/lib/utils'
 import { ArrowLeft, StopCircle, CheckCircle2, Circle, Loader2, ExternalLink, AlertTriangle, Filter, ChevronDown, ChevronUp } from 'lucide-react'
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { TriggerModal } from '@/components/TriggerModal'
 import toast from 'react-hot-toast'
 import { cn } from '@/lib/utils'
@@ -157,8 +157,8 @@ export default function WorkflowDetailPage() {
   const [showStackTrace, setShowStackTrace] = useState(false)
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
 
-  const { data: workflow, isLoading: workflowLoading } = useWorkflow(workflowId)
-  const { data: history, isLoading: historyLoading } = useWorkflowHistory(workflowId)
+  const { data: workflow, isLoading: workflowLoading, dataUpdatedAt: runLoadedAt } = useWorkflow(workflowId)
+  const { data: history, isFetched: historyAnswered, dataUpdatedAt: historyLoadedAt, refetch: loadHistory } = useWorkflowHistory(workflowId)
   const terminateWorkflow = useTerminateWorkflow()
   // The Temporal UI link needs the namespace the API uses.
   const { data: health } = useQuery<SystemHealth>({
@@ -166,6 +166,25 @@ export default function WorkflowDetailPage() {
     queryFn: () => apiFetchJson<SystemHealth>('/health')
   })
   const namespace = health?.temporal?.namespace || 'default'
+
+  // The history is not polled once a run has stopped, and never for a daily run. So it is out of
+  // date when the run stops, and when the next daily run takes over (a new run id). Then load it
+  // again; if that fails, the next answer about the run brings another try.
+  const isOpen = !!workflow && isOpenRun(workflow.status)
+  const runState = workflow && `${workflow.runId} ${isOpen ? 'open' : 'stopped'}`
+  const lastRunState = useRef(runState)
+  const outdatedHistory = useRef(-1) // when the history that is out of date was loaded (0: never)
+  useEffect(() => {
+    lastRunState.current ??= runState
+    if (!runState || !historyAnswered) return
+    if (lastRunState.current !== runState) {
+      lastRunState.current = runState
+      outdatedHistory.current = historyLoadedAt
+      loadHistory()
+    } else if (outdatedHistory.current === historyLoadedAt) {
+      loadHistory({ cancelRefetch: false }) // a slow answer may still be on its way
+    }
+  }, [runState, runLoadedAt, historyAnswered, historyLoadedAt, loadHistory])
 
   const handleTerminate = async () => {
     try {
@@ -181,7 +200,7 @@ export default function WorkflowDetailPage() {
     }
   }
 
-  if (workflowLoading || historyLoading) {
+  if (workflowLoading || !historyAnswered) {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-muted-foreground">Loading workflow details...</div>
@@ -347,7 +366,7 @@ export default function WorkflowDetailPage() {
 
       {/* Activity Gantt — shows all activities with timeline bars */}
       {history?.events && history.events.length > 0 && (
-        <ActivityGantt events={history.events} isRunning={isRunning} />
+        <ActivityGantt events={history.events} isOpen={isOpen} closeTime={workflow.closeTime} />
       )}
 
       {/* Input/Output */}
