@@ -200,7 +200,7 @@ function ActivityRow({
 
         {/* Activity name: whole on a phone, else one line, cut when too long */}
         <span className={cn(
-          'text-sm font-medium break-words sm:truncate min-w-0 flex-shrink',
+          'text-sm font-medium sm:truncate min-w-0 flex-shrink',
           activity.status === 'failed' && 'text-red-400',
           activity.status === 'completed' && 'text-green-400',
           activity.status === 'started' && 'text-blue-400',
@@ -263,7 +263,7 @@ function ActivityRow({
             const failure = failEv?.details?.failure
             if (!failure?.message) return null
             return (
-              <div className="mt-1 p-2 bg-red-950/20 rounded border border-red-800/40 text-xs break-words">
+              <div className="mt-1 p-2 bg-red-950/20 rounded border border-red-800/40 text-xs">
                 <p className="text-red-400">{failure.message}</p>
                 {failure.cause?.message && failure.cause.message !== failure.message && (
                   <p className="text-red-300 mt-1">Cause: {failure.cause.message}</p>
