@@ -32,6 +32,9 @@ export function formatEventType(type: string): string {
   return type.slice('EVENT_TYPE_'.length).split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')
 }
 
+/** Whether a run can still go on: a paused one can. */
+export const isOpenRun = (status: string) => status === 'Running' || status === 'Paused'
+
 /** How long a closed run took, in ms. Undefined while it runs: the API sends no duration. */
 export function runDuration(run: { startTime: string; closeTime?: string }): number | undefined {
   if (!run.closeTime) return undefined

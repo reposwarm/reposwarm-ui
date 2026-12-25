@@ -10,9 +10,9 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { TimelineEvent } from '@/components/TimelineEvent'
 import { ActivityGantt } from '@/components/ActivityGantt'
 import { JsonViewer } from '@/components/JsonViewer'
-import { formatDate, formatDuration, runDuration, workflowTypeLabel } from '@/lib/utils'
+import { formatDate, formatDuration, isOpenRun, runDuration, workflowTypeLabel } from '@/lib/utils'
 import { ArrowLeft, StopCircle, CheckCircle2, Circle, Loader2, ExternalLink, AlertTriangle, Filter, ChevronDown, ChevronUp } from 'lucide-react'
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { TriggerModal } from '@/components/TriggerModal'
 import toast from 'react-hot-toast'
 import { cn } from '@/lib/utils'
@@ -158,7 +158,7 @@ export default function WorkflowDetailPage() {
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
 
   const { data: workflow, isLoading: workflowLoading } = useWorkflow(workflowId)
-  const { data: history, isLoading: historyLoading } = useWorkflowHistory(workflowId)
+  const { data: history, isLoading: historyLoading, refetch: loadHistory } = useWorkflowHistory(workflowId)
   const terminateWorkflow = useTerminateWorkflow()
   // The Temporal UI link needs the namespace the API uses.
   const { data: health } = useQuery<SystemHealth>({
@@ -166,6 +166,16 @@ export default function WorkflowDetailPage() {
     queryFn: () => apiFetchJson<SystemHealth>('/health')
   })
   const namespace = health?.temporal?.namespace || 'default'
+
+  // The history is not polled once a run has stopped, and never for a daily run. So load it
+  // again when the run stops, and when the next daily run takes over (a new run id).
+  const isOpen = !!workflow && isOpenRun(workflow.status)
+  const runState = workflow && `${workflow.runId} ${isOpen ? 'open' : 'stopped'}`
+  const lastRunState = useRef(runState)
+  useEffect(() => {
+    if (lastRunState.current && lastRunState.current !== runState) loadHistory()
+    lastRunState.current = runState
+  }, [runState, loadHistory])
 
   const handleTerminate = async () => {
     try {
@@ -347,7 +357,7 @@ export default function WorkflowDetailPage() {
 
       {/* Activity Gantt — shows all activities with timeline bars */}
       {history?.events && history.events.length > 0 && (
-        <ActivityGantt events={history.events} isRunning={isRunning} />
+        <ActivityGantt events={history.events} isOpen={isOpen} closeTime={workflow.closeTime} />
       )}
 
       {/* Input/Output */}

@@ -286,16 +286,19 @@ function ActivityRow({
 
 interface ActivityGanttProps {
   events: WorkflowEvent[]
-  isRunning?: boolean
+  /** The run can still go on: it is running or paused. */
+  isOpen?: boolean
+  /** When the run stopped. */
+  closeTime?: string
 }
 
-export function ActivityGantt({ events, isRunning }: ActivityGanttProps) {
+export function ActivityGantt({ events, isOpen, closeTime }: ActivityGanttProps) {
   const activities = useMemo(() => groupActivities(events), [events])
   const barLayouts = useMemo(() => {
-    // Nothing ran after the last event of a closed run.
-    const openUntil = isRunning ? Date.now() : parseTime(events.at(-1)?.eventTime)
+    // Nothing ran after a run stopped. The last event is second choice: it can be older than the stop.
+    const openUntil = isOpen ? Date.now() : parseTime(closeTime) ?? parseTime(events.at(-1)?.eventTime)
     return computeBarLayouts(activities, openUntil)
-  }, [activities, events, isRunning])
+  }, [activities, events, isOpen, closeTime])
 
   if (activities.length === 0) return null
 

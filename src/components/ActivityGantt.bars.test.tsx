@@ -33,27 +33,35 @@ afterEach(() => { vi.useRealTimers() })
 
 describe('ActivityGantt: the bar of an open activity', () => {
   it('ends at the end of the track while the run is running', () => {
-    render(<ActivityGantt isRunning events={[...activity('check', 41, 40), ...activity('clone', 40)]} />)
+    render(<ActivityGantt isOpen events={[...activity('check', 41, 40), ...activity('clone', 40)]} />)
     expect(barOf('Clone').right).toBeCloseTo(100)
     expect(barOf('Clone').left).toBeCloseTo(100 / 41)
     expect(barOf('Check').right).toBeCloseTo(100 / 41)
   })
 
   it('fills the track when it is the only activity', () => {
-    render(<ActivityGantt isRunning events={activity('check', 20)} />)
+    render(<ActivityGantt isOpen events={activity('check', 20)} />)
     expect(barOf('Check')).toEqual({ left: 0, right: 100 })
   })
 
   it('ends with the run when the run is over: the time since then is not run time', () => {
     const terminated = event('WORKFLOW_EXECUTION_TERMINATED', 86_400)
-    render(<ActivityGantt isRunning={false} events={[...activity('check', 86_500, 86_450), ...activity('clone', 86_450), terminated]} />)
+    render(<ActivityGantt events={[...activity('check', 86_500, 86_450), ...activity('clone', 86_450), terminated]} />)
+    expect(barOf('Check').right).toBeCloseTo(50)
+    expect(barOf('Clone').left).toBeCloseTo(50)
+    expect(barOf('Clone').right).toBeCloseTo(100)
+  })
+
+  it('ends when the run stopped, also when the last event is older or has no readable time', () => {
+    const cut = { ...event('WORKFLOW_EXECUTION_TERMINATED', 0), eventTime: '[truncated]' }
+    render(<ActivityGantt closeTime={secondsAgo(100)} events={[...activity('check', 300, 200), ...activity('clone', 200), cut]} />)
     expect(barOf('Check').right).toBeCloseTo(50)
     expect(barOf('Clone').left).toBeCloseTo(50)
     expect(barOf('Clone').right).toBeCloseTo(100)
   })
 
   it("stays inside the track when the reader's clock is behind the server's", () => {
-    render(<ActivityGantt isRunning events={[...activity('check', -50, -59), ...activity('clone', -60)]} />)
+    render(<ActivityGantt isOpen events={[...activity('check', -50, -59), ...activity('clone', -60)]} />)
     expect(barOf('Clone').right).toBeLessThanOrEqual(100)
   })
 })
@@ -61,7 +69,7 @@ describe('ActivityGantt: the bar of an open activity', () => {
 it('ActivityGantt: an activity whose start is stamped before its schedule stays inside the track', () => {
   const [scheduled] = activity('clone', 60)
   const started = event('ACTIVITY_TASK_STARTED', 100, { scheduledEventId: scheduled.eventId })
-  render(<ActivityGantt isRunning events={[scheduled, started]} />)
+  render(<ActivityGantt isOpen events={[scheduled, started]} />)
   expect(barOf('Clone')).toEqual({ left: 0, right: 100 })
 })
 
