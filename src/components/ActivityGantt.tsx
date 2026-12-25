@@ -45,6 +45,9 @@ function isActivityFailed(t: string) {
 function isActivityTimedOut(t: string) {
   return t === 'ActivityTaskTimedOut' || t === 'EVENT_TYPE_ACTIVITY_TASK_TIMED_OUT'
 }
+function endedBadly(t: string) {
+  return isActivityFailed(t) || isActivityTimedOut(t)
+}
 
 function friendlyName(activityType: string): string {
   // snake_case → Title Case
@@ -100,7 +103,7 @@ export function groupActivities(events: WorkflowEvent[]): Activity[] {
         act.durationMs = durationOf(act)
         act.events.push(ev)
       }
-    } else if (isActivityFailed(t) || isActivityTimedOut(t)) {
+    } else if (endedBadly(t)) {
       const sid = ev.details?.scheduledEventId?.toString()
       const act = sid ? byScheduledId.get(sid) : undefined
       if (act) {
@@ -232,8 +235,7 @@ function ActivityRow({
       {expanded && (
         <div className="px-4 pb-3 pt-1 space-y-1.5 border-t border-border/50 ml-6">
           {activity.events.map((ev) => {
-            const typeLower = ev.eventType.toLowerCase()
-            const isFailed = typeLower.includes('failed') || typeLower.includes('timedout')
+            const isFailed = endedBadly(ev.eventType)
             return (
               <div
                 key={ev.eventId}
@@ -257,9 +259,7 @@ function ActivityRow({
 
           {/* Show failure details if present */}
           {activity.status === 'failed' && (() => {
-            const failEv = activity.events.find(
-              (e) => e.eventType.toLowerCase().includes('failed') || e.eventType.toLowerCase().includes('timedout')
-            )
+            const failEv = activity.events.find((e) => endedBadly(e.eventType))
             const failure = failEv?.details?.failure
             if (!failure?.message) return null
             return (
