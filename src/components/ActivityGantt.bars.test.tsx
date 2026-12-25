@@ -58,6 +58,13 @@ describe('ActivityGantt: the bar of an open activity', () => {
   })
 })
 
+it('ActivityGantt: an activity whose start is stamped before its schedule stays inside the track', () => {
+  const [scheduled] = activity('clone', 60)
+  const started = event('ACTIVITY_TASK_STARTED', 100, { scheduledEventId: scheduled.eventId })
+  render(<ActivityGantt isRunning events={[scheduled, started]} />)
+  expect(barOf('Clone')).toEqual({ left: 0, right: 100 })
+})
+
 it('ActivityGantt: a very short last activity stays inside the track', () => {
   render(<ActivityGantt events={[...activity('analyze', 1000, 1), ...activity('cleanup', 1, 0)]} />)
   expect(barOf('Cleanup').right).toBeLessThanOrEqual(100)
