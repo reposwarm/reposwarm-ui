@@ -128,11 +128,11 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
               ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
               : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
             }
-            <div className="flex-1 flex items-start justify-between min-w-0">
+            <div className="flex-1 flex flex-wrap items-start justify-between gap-x-2 min-w-0">
               <h4 className={cn('font-medium text-sm', isFailed && 'text-red-400')}>
                 {formatEventType(event.eventType)}
               </h4>
-              <span className="text-xs text-muted-foreground shrink-0 ml-2">
+              <span className="text-xs text-muted-foreground shrink-0">
                 {formatEventTime(event.eventTime, 'MMM d, HH:mm:ss')}
               </span>
             </div>

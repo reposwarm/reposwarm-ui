@@ -238,7 +238,7 @@ function ActivityRow({
               <div
                 key={ev.eventId}
                 className={cn(
-                  'flex items-center gap-3 text-xs py-1.5 px-2 rounded',
+                  'flex flex-wrap items-center gap-x-3 text-xs py-1.5 px-2 rounded',
                   isFailed ? 'bg-red-500/10' : 'bg-background/50',
                 )}
               >
