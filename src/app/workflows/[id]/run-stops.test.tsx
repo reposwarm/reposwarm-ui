@@ -32,6 +32,7 @@ const OPEN_HISTORY = [
 let run: Record<string, unknown>
 let events: object[]
 let historyFails: boolean
+let historyTakes: number
 let historyCalls: number
 
 function stopRun(status: string) {
@@ -44,6 +45,11 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+function clickTerminate() {
+  fireEvent.click(screen.getByText('Terminate'))
+  fireEvent.click(screen.getAllByText('Terminate').at(-1)!) // the modal's confirm button
+}
 
 async function openPage() {
   // The options of src/components/Providers.tsx
@@ -80,6 +86,7 @@ beforeEach(() => {
   }
   events = OPEN_HISTORY
   historyFails = false
+  historyTakes = 0
   historyCalls = 0
   mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
@@ -88,7 +95,9 @@ beforeEach(() => {
     }
     if (!url.endsWith('/history')) return json({ data: run })
     historyCalls++
-    return historyFails ? json({ error: 'Temporal is busy' }, 503) : json({ data: { events } })
+    const answer = historyFails ? json({ error: 'Temporal is busy' }, 503) : json({ data: { events } })
+    if (historyTakes) await new Promise((done) => setTimeout(done, historyTakes))
+    return answer
   })
 })
 afterEach(() => { vi.useRealTimers() })
@@ -97,9 +106,9 @@ describe('Workflow detail: a run stops while its page is open', () => {
   it('Terminate: the bars keep their size and the last event shows', async () => {
     await openPage()
     expectTrueBars()
-    fireEvent.click(screen.getByText('Terminate'))
-    fireEvent.click(screen.getAllByText('Terminate').at(-1)!) // the modal's confirm button
+    clickTerminate()
     await wait(SECOND)
+    expect(historyCalls).toBe(2)
     expect(lastEvent()).toMatch(/Terminated/)
     expectTrueBars()
   })
@@ -118,6 +127,37 @@ describe('Workflow detail: a run stops while its page is open', () => {
     stopRun('Failed')
     await wait(31 * SECOND)
     expectTrueBars()
+  })
+
+  it('the last events show once the history can be loaded again', async () => {
+    await openPage()
+    historyFails = true
+    stopRun('Failed')
+    await wait(2 * MINUTE)
+    historyFails = false
+    await wait(31 * SECOND)
+    expect(lastEvent()).toMatch(/Failed/)
+    const calls = historyCalls
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBe(calls)
+  })
+
+  it('the last events show when the run stops during the first load of the history', async () => {
+    historyTakes = 40 * SECOND
+    await openPage()
+    stopRun('Failed')
+    await wait(85 * SECOND)
+    expect(lastEvent()).toMatch(/Failed/)
+  })
+
+  it('a page without a history stays on screen', async () => {
+    historyFails = true
+    await openPage()
+    historyTakes = 10 * SECOND
+    clickTerminate()
+    await wait(SECOND)
+    expect(screen.queryByText('Loading workflow details...')).toBeNull()
+    expect(screen.getByText('Terminated')).toBeTruthy()
   })
 
   it('the next daily run takes over: its events show', async () => {
