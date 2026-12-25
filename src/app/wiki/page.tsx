@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { BookOpen, Clock, Search, ChevronRight, FileText, Shield, Database, Code } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 
 interface WikiRepoSummary {
   name: string
@@ -103,7 +103,7 @@ export default function WikiBrowsePage() {
                   </div>
                   <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                     <Clock className="h-3 w-3" />
-                    <span>Updated {new Date(repo.lastUpdated).toLocaleDateString()}</span>
+                    <span>Updated {formatDate(repo.lastUpdated)}</span>
                   </div>
 
                   {repo.highlights.length > 0 && (

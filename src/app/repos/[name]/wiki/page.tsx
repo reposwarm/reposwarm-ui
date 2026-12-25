@@ -10,7 +10,7 @@ import {
   Lock, Eye, Activity, Zap, Box, Network, ExternalLink, Copy, Check
 } from 'lucide-react'
 import Link from 'next/link'
-import { cn } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 
 const SECTION_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   hl_overview: BookOpen,
@@ -199,7 +199,7 @@ export default function WikiPage({ params }: { params: Promise<{ name: string }>
               {updatedAt && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground mb-4 pb-4 border-b border-border">
                   <Clock className="h-3 w-3" />
-                  <span>Last updated: {new Date(updatedAt).toLocaleString()}</span>
+                  <span>Last updated: {formatDate(updatedAt)}</span>
                 </div>
               )}
               <article className="prose prose-invert prose-sm lg:prose-base max-w-none
