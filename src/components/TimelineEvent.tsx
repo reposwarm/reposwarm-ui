@@ -1,5 +1,5 @@
 import { Circle, CheckCircle, XCircle, Clock, AlertCircle, ChevronDown, ChevronRight } from 'lucide-react'
-import { cn, formatEventTime } from '@/lib/utils'
+import { cn, formatEventTime, formatEventType } from '@/lib/utils'
 import { useState } from 'react'
 
 interface TimelineEventProps {
@@ -26,13 +26,6 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
     if (type.includes('failed')) return <XCircle className="h-4 w-4 text-red-500" />
     if (type.includes('timer')) return <Clock className="h-4 w-4 text-orange-500" />
     return <AlertCircle className="h-4 w-4 text-gray-500" />
-  }
-
-  const formatEventType = (type: string) => {
-    return type
-      .replace(/([A-Z])/g, ' $1')
-      .replace(/^./, str => str.toUpperCase())
-      .trim()
   }
 
   const hasNonEmptyDetails = (details: any): boolean => {
@@ -121,7 +114,7 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
           <div className="w-px bg-border flex-1 mt-2" />
         )}
       </div>
-      <div className="flex-1 pb-8">
+      <div className="flex-1 min-w-0 pb-8">
         <div
           className={cn(
             'bg-card rounded-lg border transition-colors',
@@ -135,11 +128,11 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
               ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
               : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
             }
-            <div className="flex-1 flex items-start justify-between min-w-0">
+            <div className="flex-1 flex flex-wrap items-start justify-between gap-x-2 min-w-0">
               <h4 className={cn('font-medium text-sm', isFailed && 'text-red-400')}>
                 {formatEventType(event.eventType)}
               </h4>
-              <span className="text-xs text-muted-foreground shrink-0 ml-2">
+              <span className="text-xs text-muted-foreground shrink-0">
                 {formatEventTime(event.eventTime, 'MMM d, HH:mm:ss')}
               </span>
             </div>
