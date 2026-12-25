@@ -1,5 +1,5 @@
 import { Circle, CheckCircle, XCircle, Clock, AlertCircle, ChevronDown, ChevronRight } from 'lucide-react'
-import { cn, formatEventTime } from '@/lib/utils'
+import { cn, formatEventTime, formatEventType } from '@/lib/utils'
 import { useState } from 'react'
 
 interface TimelineEventProps {
@@ -26,13 +26,6 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
     if (type.includes('failed')) return <XCircle className="h-4 w-4 text-red-500" />
     if (type.includes('timer')) return <Clock className="h-4 w-4 text-orange-500" />
     return <AlertCircle className="h-4 w-4 text-gray-500" />
-  }
-
-  const formatEventType = (type: string) => {
-    return type
-      .replace(/([A-Z])/g, ' $1')
-      .replace(/^./, str => str.toUpperCase())
-      .trim()
   }
 
   const hasNonEmptyDetails = (details: any): boolean => {

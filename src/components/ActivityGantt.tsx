@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, CheckCircle2, XCircle, Loader2, Clock } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatDuration, formatEventTime, parseTime } from '@/lib/utils'
+import { formatDuration, formatEventTime, formatEventType, parseTime } from '@/lib/utils'
 import type { WorkflowEvent } from '@/lib/types'
 
 /* ------------------------------------------------------------------ */
@@ -246,7 +246,7 @@ function ActivityRow({
                   #{ev.eventId}
                 </span>
                 <span className={cn('font-medium', isFailed && 'text-red-400')}>
-                  {formatEventTypeShort(ev.eventType)}
+                  {formatEventType(ev.eventType).replace(/^Activity Task /, '')}
                 </span>
                 <span className="text-muted-foreground ml-auto shrink-0">
                   {formatEventTime(ev.eventTime, 'HH:mm:ss.SSS')}
@@ -275,25 +275,6 @@ function ActivityRow({
       )}
     </div>
   )
-}
-
-function formatEventTypeShort(eventType: string): string {
-  // "ActivityTaskScheduled" → "Scheduled"
-  // "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED" → "Scheduled"
-  const cleaned = eventType
-    .replace(/^EVENT_TYPE_/, '')
-    .replace(/^ACTIVITY_TASK_/, '')
-    .replace(/^ActivityTask/, '')
-  if (!cleaned) return eventType
-  // If it was UPPER_CASE, titlecase it
-  if (cleaned.includes('_')) {
-    return cleaned
-      .split('_')
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-      .join(' ')
-  }
-  // PascalCase → add spaces
-  return cleaned.replace(/([A-Z])/g, ' $1').trim()
 }
 
 /* ------------------------------------------------------------------ */
