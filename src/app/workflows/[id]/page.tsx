@@ -157,7 +157,8 @@ export default function WorkflowDetailPage() {
   const workflowId = decodeURIComponent(params.id as string)
   // The run the link names; a link without one shows the newest run of the id.
   const runId = useSearchParams().get('run') || undefined
-  const [showTerminateModal, setShowTerminateModal] = useState(false)
+  // The run the Terminate box was opened for. The page can move on to another run while the box is open.
+  const [runToEnd, setRunToEnd] = useState<string>()
   const [showStackTrace, setShowStackTrace] = useState(false)
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
 
@@ -194,11 +195,11 @@ export default function WorkflowDetailPage() {
     try {
       await terminateWorkflow.mutateAsync({
         workflowId,
-        runId: workflow?.runId,
+        runId: runToEnd,
         reason: 'Terminated via UI'
       })
       toast.success('Workflow terminated successfully')
-      setShowTerminateModal(false)
+      setRunToEnd(undefined)
     } catch (error) {
       toast.error(`Failed to terminate workflow: ${(error as Error).message}`)
     }
@@ -262,7 +263,7 @@ export default function WorkflowDetailPage() {
           </div>
           {isRunning && (
             <button
-              onClick={() => setShowTerminateModal(true)}
+              onClick={() => setRunToEnd(workflow.runId)}
               className="px-4 py-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500/20 transition-colors flex items-center gap-2"
             >
               <StopCircle className="h-4 w-4" />
@@ -443,8 +444,8 @@ export default function WorkflowDetailPage() {
 
       {/* Terminate Modal */}
       <TriggerModal
-        isOpen={showTerminateModal}
-        onClose={() => setShowTerminateModal(false)}
+        isOpen={runToEnd === workflow.runId}
+        onClose={() => setRunToEnd(undefined)}
         onConfirm={handleTerminate}
         title="Terminate Workflow"
         description="Are you sure you want to terminate this workflow? This action cannot be undone."
