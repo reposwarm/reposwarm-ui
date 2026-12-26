@@ -7,6 +7,7 @@ const WORKFLOW_ID = 'investigate-daily-1797500000000'
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: WORKFLOW_ID }),
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 
@@ -34,6 +35,7 @@ let events: object[]
 let historyFails: boolean
 let historyTakes: number
 let historyCalls: number
+let runFails: boolean
 
 function stopRun(status: string) {
   const closeTime = new Date().toISOString()
@@ -88,12 +90,13 @@ beforeEach(() => {
   historyFails = false
   historyTakes = 0
   historyCalls = 0
+  runFails = false
   mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
       stopRun('Terminated')
       return json({ data: { terminated: true } })
     }
-    if (!url.endsWith('/history')) return json({ data: run })
+    if (!url.endsWith('/history')) return runFails ? json({ error: 'Temporal is down' }, 503) : json({ data: run })
     historyCalls++
     const answer = historyFails ? json({ error: 'Temporal is busy' }, 503) : json({ data: { events } })
     if (historyTakes) await new Promise((done) => setTimeout(done, historyTakes))
@@ -172,27 +175,100 @@ describe('Workflow detail: a run stops while its page is open', () => {
     expect(screen.queryByText('Clone')).toBeNull()
   })
 
-  it('a paused run has not stopped: its open bar keeps its size', async () => {
+  it('a paused run has not stopped: its open bar still reaches to now', async () => {
     await openPage()
     run = { ...run, status: 'Paused' }
     await wait(31 * SECOND)
     expect(screen.getByText('Paused')).toBeTruthy()
-    expectTrueBars()
+    expect(barOf('Clone').left).toBeCloseTo((100 * 25) / 27.5, 0)
+    expect(barOf('Clone').right).toBeCloseTo(100)
   })
 
-  it('a history that never loaded is not asked for again while nothing changes', async () => {
-    historyFails = true
+  it('the history is asked for once more when the run stops, and then no more', async () => {
     await openPage()
-    await wait(5 * MINUTE)
-    expect(historyCalls).toBe(1)
-  })
-
-  it('the history is asked for once more when the run stops, and not while nothing changes', async () => {
-    await openPage()
-    await wait(5 * MINUTE)
-    expect(historyCalls).toBe(1)
     stopRun('Completed')
     await wait(5 * MINUTE)
     expect(historyCalls).toBe(2)
+  })
+})
+
+describe('Workflow detail: a run goes on while its page is open', () => {
+  it('a new event shows by itself', async () => {
+    await openPage()
+    events = [...events, event('6', 'ACTIVITY_TASK_COMPLETED', minutesAgo(0), { scheduledEventId: '4' })]
+    await wait(31 * SECOND)
+    expect(lastEvent()).toMatch(/Activity Task Completed/)
+  })
+
+  it('the bar of an open activity grows while no event comes', async () => {
+    await openPage()
+    await wait(27 * MINUTE)
+    // 54 minutes in: analyze took 25, clone has been open for 29.
+    expect(barOf('Analyze').right).toBeCloseTo((100 * 25) / 54, 0)
+    expect(barOf('Clone').left).toBeCloseTo((100 * 25) / 54, 0)
+    expect(barOf('Clone').right).toBeCloseTo(100)
+  })
+
+  it('the history is asked for as often as the run: every 30 seconds', async () => {
+    await openPage()
+    expect(historyCalls).toBe(1)
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBe(11)
+  })
+
+  it('a single-repo run, whose progress panel asks every 5 seconds, gets no extra requests', async () => {
+    run = { ...run, type: 'InvestigateSingleRepoWorkflow' }
+    await openPage()
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBeLessThanOrEqual(61)
+  })
+
+  it('the history of a finished run is asked for once', async () => {
+    stopRun('Completed')
+    await openPage()
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBe(1)
+  })
+
+  it('a history that cannot be loaded is asked for once per answer about the run', async () => {
+    historyFails = true
+    await openPage()
+    expect(historyCalls).toBe(1)
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBe(11)
+  })
+
+  it.each([MINUTE, 60 * MINUTE])('the clock of the computer is set back by %i ms: no storm of requests, and new events still show', async (back) => {
+    historyTakes = 20
+    await openPage()
+    await wait(20 * SECOND)
+    vi.setSystemTime(Date.now() - back)
+    await wait(2 * MINUTE)
+    expect(historyCalls).toBeLessThanOrEqual(6)
+    events = [...events, event('6', 'ACTIVITY_TASK_COMPLETED', minutesAgo(0), { scheduledEventId: '4' })]
+    await wait(31 * SECOND)
+    expect(lastEvent()).toMatch(/Activity Task Completed/)
+  })
+
+  it('the clock is set back while the run no longer answers: no storm of requests', async () => {
+    run = { ...run, type: 'InvestigateSingleRepoWorkflow' } // its progress panel asks every 5 seconds
+    historyTakes = 20
+    await openPage()
+    await wait(20 * SECOND)
+    runFails = true
+    vi.setSystemTime(Date.now() - MINUTE)
+    await wait(MINUTE)
+    expect(historyCalls).toBeLessThanOrEqual(18)
+  })
+
+  it('while the API is down the history is not asked for; once it is back, new events show', async () => {
+    await openPage()
+    runFails = historyFails = true
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBe(1)
+    runFails = historyFails = false
+    events = [...events, event('6', 'ACTIVITY_TASK_COMPLETED', minutesAgo(0), { scheduledEventId: '4' })]
+    await wait(31 * SECOND)
+    expect(lastEvent()).toMatch(/Activity Task Completed/)
   })
 })

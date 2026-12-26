@@ -3,7 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import WorkflowsPage from './page'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
 
@@ -72,11 +73,33 @@ describe('Workflows page: a row', () => {
     expect(card(OTHER).textContent).toContain('SomeOtherWorkflow')
   })
 
+  it.each([
+    [SINGLE, 'my-repo'],
+    ['investigate-single-repo-payments', 'payments'],
+    ['investigate-single-repo-payments-0a1b2c3d', 'payments'],
+  ])('View Wiki of a finished run opens the wiki of its repo: %s', async (id, repo) => {
+    mockFetch.mockImplementation(async (url: string) => url.startsWith('/v1/workflows?')
+      ? json({ data: { executions: [row(id, 'InvestigateSingleRepoWorkflow', '2026-12-17T10:05:30Z')] } })
+      : json({ error: 'No wiki found for this repo' }, 404))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WorkflowsPage />
+      </QueryClientProvider>
+    )
+    expect((await screen.findByRole('link', { name: 'View Wiki' })).getAttribute('href')).toBe(`/repos/${repo}/wiki`)
+  })
+
   it('shows how long a closed run took, and nothing for a running one', async () => {
     await openList()
     expect(card(SINGLE).textContent).toContain('5m 30s')
     expect(card(OTHER).textContent).toContain('1h 0m')
     expect(card(DAILY).textContent).not.toMatch(/\d+m \d+s|\d+h \d+m/)
+  })
+
+  it('Details opens that very run', async () => {
+    await openList()
+    fireEvent.click(within(card(SINGLE)).getByText('Details'))
+    expect(push).toHaveBeenCalledWith(`/workflows/${SINGLE}?run=run-${SINGLE}`)
   })
 })
 

@@ -1,6 +1,7 @@
 'use client'
 
-import { useParams, useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { apiFetchJson } from '@/lib/api'
 import { SystemHealth } from '@/lib/types'
@@ -39,11 +40,12 @@ function extractRepoName(workflowId: string): string | null {
 
 interface InvestigationProgressProps {
   workflowId: string
+  runId?: string
   isRunning: boolean
 }
 
-function InvestigationProgress({ workflowId, isRunning }: InvestigationProgressProps) {
-  const { data: history } = useWorkflowHistory(workflowId, undefined, isRunning ? 5000 : false)
+function InvestigationProgress({ workflowId, runId, isRunning }: InvestigationProgressProps) {
+  const { data: history } = useWorkflowHistory(workflowId, runId, isRunning ? 5000 : false)
   // Docs are saved under the run input's repo name; the id is the fallback.
   const repoName = history ? repoNameFromHistory(history.events) ?? extractRepoName(workflowId) : null
   const { data: wikiData } = useWikiSections(repoName, isRunning ? 5000 : false)
@@ -148,17 +150,23 @@ function InvestigationProgress({ workflowId, isRunning }: InvestigationProgressP
   )
 }
 
+/** A history this new needs no second request: it loaded with the run, or the progress panel asks for it every 5 seconds. */
+const FRESH_MS = 10_000
+
 export default function WorkflowDetailPage() {
   const params = useParams()
   const router = useRouter()
   // Next gives the route segment still percent-encoded; the hooks encode it again for the API path.
   const workflowId = decodeURIComponent(params.id as string)
-  const [showTerminateModal, setShowTerminateModal] = useState(false)
+  // The run the link names; a link without one shows the newest run of the id.
+  const runId = useSearchParams().get('run') || undefined
+  // The run the Terminate box was opened for. The page can move on to another run while the box is open.
+  const [runToEnd, setRunToEnd] = useState<string>()
   const [showStackTrace, setShowStackTrace] = useState(false)
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
 
-  const { data: workflow, isLoading: workflowLoading, dataUpdatedAt: runLoadedAt } = useWorkflow(workflowId)
-  const { data: history, isFetched: historyAnswered, dataUpdatedAt: historyLoadedAt, refetch: loadHistory } = useWorkflowHistory(workflowId)
+  const { data: workflow, isLoading: workflowLoading, dataUpdatedAt: runLoadedAt } = useWorkflow(workflowId, runId)
+  const { data: history, isFetched: historyAnswered, dataUpdatedAt: historyLoadedAt, refetch: loadHistory } = useWorkflowHistory(workflowId, runId)
   const terminateWorkflow = useTerminateWorkflow()
   // The Temporal UI link needs the namespace the API uses.
   const { data: health } = useQuery<SystemHealth>({
@@ -167,34 +175,40 @@ export default function WorkflowDetailPage() {
   })
   const namespace = health?.temporal?.namespace || 'default'
 
-  // The history is not polled once a run has stopped, and never for a daily run. So it is out of
-  // date when the run stops, and when the next daily run takes over (a new run id). Then load it
-  // again; if that fails, the next answer about the run brings another try.
+  // While a run is open, each new answer about it brings its history too; no answer (the API is down,
+  // the tab is hidden, the run has stopped), no request. The history is also out of date when the run
+  // stops, and when the next daily run takes over (a new run id). Then load it again; if that fails,
+  // the next answer about the run brings another try.
   const isOpen = !!workflow && isOpenRun(workflow.status)
   const runState = workflow && `${workflow.runId} ${isOpen ? 'open' : 'stopped'}`
   const lastRunState = useRef(runState)
   const outdatedHistory = useRef(-1) // when the history that is out of date was loaded (0: never)
+  const lastRunAnswer = useRef<number>(undefined) // when the last answer about the run came
   useEffect(() => {
     lastRunState.current ??= runState
     if (!runState || !historyAnswered) return
+    const isNewAnswer = lastRunAnswer.current !== undefined && lastRunAnswer.current !== runLoadedAt
+    lastRunAnswer.current = runLoadedAt
+    // Not fresh: older than the run's answer, or from before the computer's clock was set back.
+    const isFresh = Math.abs(runLoadedAt - historyLoadedAt) <= FRESH_MS
     if (lastRunState.current !== runState) {
       lastRunState.current = runState
       outdatedHistory.current = historyLoadedAt
       loadHistory()
-    } else if (outdatedHistory.current === historyLoadedAt) {
+    } else if (outdatedHistory.current === historyLoadedAt || (isOpen && isNewAnswer && !isFresh)) {
       loadHistory({ cancelRefetch: false }) // a slow answer may still be on its way
     }
-  }, [runState, runLoadedAt, historyAnswered, historyLoadedAt, loadHistory])
+  }, [runState, isOpen, runLoadedAt, historyAnswered, historyLoadedAt, loadHistory])
 
   const handleTerminate = async () => {
     try {
       await terminateWorkflow.mutateAsync({
         workflowId,
-        runId: workflow?.runId,
+        runId: runToEnd,
         reason: 'Terminated via UI'
       })
       toast.success('Workflow terminated successfully')
-      setShowTerminateModal(false)
+      setRunToEnd(undefined)
     } catch (error) {
       toast.error(`Failed to terminate workflow: ${(error as Error).message}`)
     }
@@ -212,6 +226,16 @@ export default function WorkflowDetailPage() {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-muted-foreground">Workflow not found</div>
+      </div>
+    )
+  }
+
+  // An API from before AUD-API-33 answers with the newest run, whichever run was asked for.
+  if (runId && workflow.runId !== runId) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 h-full text-center text-muted-foreground">
+        <p>This run cannot be shown: the API answered with another run of the same workflow. Update the RepoSwarm API.</p>
+        <Link href={`/workflows/${encodeURIComponent(workflowId)}`} className="text-primary hover:underline">Open the newest run</Link>
       </div>
     )
   }
@@ -248,7 +272,7 @@ export default function WorkflowDetailPage() {
           </div>
           {isRunning && (
             <button
-              onClick={() => setShowTerminateModal(true)}
+              onClick={() => setRunToEnd(workflow.runId)}
               className="px-4 py-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500/20 transition-colors flex items-center gap-2"
             >
               <StopCircle className="h-4 w-4" />
@@ -361,12 +385,12 @@ export default function WorkflowDetailPage() {
 
       {/* Investigation Progress — only for single-repo investigation workflows */}
       {isSingleInvestigation && (
-        <InvestigationProgress workflowId={workflow.workflowId} isRunning={isRunning} />
+        <InvestigationProgress workflowId={workflow.workflowId} runId={runId} isRunning={isRunning} />
       )}
 
       {/* Activity Gantt — shows all activities with timeline bars */}
       {history?.events && history.events.length > 0 && (
-        <ActivityGantt events={history.events} isOpen={isOpen} closeTime={workflow.closeTime} />
+        <ActivityGantt events={history.events} isOpen={isOpen} now={Math.max(runLoadedAt, historyLoadedAt)} closeTime={workflow.closeTime} />
       )}
 
       {/* Input/Output */}
@@ -429,8 +453,8 @@ export default function WorkflowDetailPage() {
 
       {/* Terminate Modal */}
       <TriggerModal
-        isOpen={showTerminateModal}
-        onClose={() => setShowTerminateModal(false)}
+        isOpen={runToEnd === workflow.runId}
+        onClose={() => setRunToEnd(undefined)}
         onConfirm={handleTerminate}
         title="Terminate Workflow"
         description="Are you sure you want to terminate this workflow? This action cannot be undone."

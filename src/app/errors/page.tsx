@@ -2,31 +2,18 @@
 
 import { useWorkflows } from '@/hooks/useWorkflows'
 import { StatusBadge } from '@/components/StatusBadge'
-import { formatDate } from '@/lib/utils'
+import { formatDate, runPath } from '@/lib/utils'
 import { AlertTriangle, Loader2, ChevronDown, ChevronUp } from 'lucide-react'
 import Link from 'next/link'
 import { isErrorRun } from '@/lib/utils'
 import { useState } from 'react'
 import { WorkflowExecution } from '@/lib/types'
+import { repoNameFromId } from '@/lib/run-repo'
 
-function extractRepoName(workflowId: string): string {
-  // Format: investigate-single-{repoName}-{timestamp}
-  if (workflowId.startsWith('investigate-single-')) {
-    let name = workflowId.replace('investigate-single-', '')
-    const lastDash = name.lastIndexOf('-')
-    if (lastDash > 0) {
-      const suffix = name.slice(lastDash + 1)
-      if (/^\d{8,}$/.test(suffix)) {
-        name = name.slice(0, lastDash)
-      }
-    }
-    return name
-  }
+function repoLabel(workflowId: string): string {
   // Format: investigate-daily-{timestamp}
-  if (workflowId.startsWith('investigate-daily-')) {
-    return '(multi-repo)'
-  }
-  return workflowId
+  if (workflowId.startsWith('investigate-daily-')) return '(multi-repo)'
+  return repoNameFromId(workflowId) ?? workflowId
 }
 
 function extractErrorMessage(workflow: WorkflowExecution): string {
@@ -58,7 +45,7 @@ function extractErrorMessage(workflow: WorkflowExecution): string {
 function ErrorCard({ workflow }: { workflow: WorkflowExecution }) {
   const [showStack, setShowStack] = useState(false)
   const errorMessage = extractErrorMessage(workflow)
-  const repoName = extractRepoName(workflow.workflowId)
+  const repoName = repoLabel(workflow.workflowId)
   const timestamp = workflow.closeTime || workflow.startTime
   const source = workflow.failure?.source
   const stackTrace = workflow.failure?.stackTrace
@@ -72,7 +59,7 @@ function ErrorCard({ workflow }: { workflow: WorkflowExecution }) {
       <div className="flex items-start justify-between gap-4 mb-3">
         <div className="min-w-0 flex-1">
           <Link
-            href={`/workflows/${encodeURIComponent(workflow.workflowId)}`}
+            href={runPath(workflow)}
             className="font-mono text-sm font-medium text-primary hover:underline break-all"
           >
             {workflow.workflowId}

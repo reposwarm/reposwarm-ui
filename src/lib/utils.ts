@@ -44,6 +44,10 @@ export const isErrorRun = (status: string) => status === 'Failed' || status === 
 /** Whether a run can still go on: a paused one can. */
 export const isOpenRun = (status: string) => status === 'Running' || status === 'Paused'
 
+/** The page of one run. Runs can share a workflow id (each day's run of a repo does), so the link names the run too. */
+export const runPath = (run: { workflowId: string; runId: string }) =>
+  `/workflows/${encodeURIComponent(run.workflowId)}?run=${encodeURIComponent(run.runId)}`
+
 /** How long a closed run took, in ms. Undefined while it runs: the API sends no duration. */
 export function runDuration(run: { startTime: string; closeTime?: string }): number | undefined {
   if (!run.closeTime) return undefined

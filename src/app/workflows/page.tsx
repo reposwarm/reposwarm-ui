@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation'
 import { useWorkflows } from '@/hooks/useWorkflows'
 import { useWikiSections } from '@/hooks/useWiki'
 import { StatusBadge } from '@/components/StatusBadge'
-import { formatDate, formatDuration, runDuration, workflowTypeLabel, WORKFLOW_TYPE_LABELS } from '@/lib/utils'
+import { formatDate, formatDuration, runDuration, runPath, workflowTypeLabel, WORKFLOW_TYPE_LABELS } from '@/lib/utils'
 import { WorkflowExecution } from '@/lib/types'
+import { repoNameFromId } from '@/lib/run-repo'
 import { Filter, BookOpen, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -47,7 +48,9 @@ const ROW_COLOURS: Record<string, { bar: string; border: string }> = {
 }
 const UNKNOWN_ROW_COLOURS = { bar: 'bg-gray-400', border: 'border-border' }
 
-function extractRepoName(workflowId: string): string | null {
+// Only for the progress bar. It knows the API's ids alone: the bar of a daily run's child stays
+// at 0 until it is settled what the bar should count (AUD-UI-33). Elsewhere use repoNameFromId.
+function progressRepoName(workflowId: string): string | null {
   // investigate-single-{repoName}-{timestamp}
   const singleMatch = workflowId.match(/^investigate-single-(.+)-\d+$/)
   if (singleMatch) return singleMatch[1]
@@ -61,7 +64,7 @@ interface WorkflowProgressBarProps {
 
 /** Compact progress bar for workflow list cards — only rendered for single-repo investigation workflows. */
 function WorkflowProgressBar({ workflowId, isRunning }: WorkflowProgressBarProps) {
-  const repoName = extractRepoName(workflowId)
+  const repoName = progressRepoName(workflowId)
   const { data: wikiData } = useWikiSections(repoName, isRunning ? 5000 : false)
 
   const completedIds = new Set((wikiData?.sections ?? []).map((s) => s.id))
@@ -151,7 +154,7 @@ export default function WorkflowsPage() {
           </div>
         ) : (
           filteredWorkflows.map((wf: WorkflowExecution) => {
-            const repoName = extractRepoName(wf.workflowId)
+            const repoName = repoNameFromId(wf.workflowId)
             const isCompleted = wf.status.toLowerCase() === 'completed'
             const isRunning = wf.status.toLowerCase() === 'running'
             const statusKey = wf.status.toLowerCase().replace(/_/g, '')
@@ -208,7 +211,7 @@ export default function WorkflowsPage() {
                       </Link>
                     )}
                     <button
-                      onClick={() => router.push(`/workflows/${wf.workflowId}`)}
+                      onClick={() => router.push(runPath(wf))}
                       className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />

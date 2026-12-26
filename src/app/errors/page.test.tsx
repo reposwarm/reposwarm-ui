@@ -37,6 +37,28 @@ describe('Errors page: the repo line of a failed run', () => {
   it('names a single run by the repo in its id', async () => {
     expect(await repoLine('investigate-single-my-repo-1797500000', 'InvestigateSingleRepoWorkflow')).toContain('Repo: my-repo')
   })
+
+  it("names the daily run's child by its repo, without the id's own repo-", async () => {
+    expect(await repoLine('investigate-single-repo-payments', 'InvestigateSingleRepoWorkflow')).toMatch(/^Repo: payments ·/)
+  })
+
+  it('shows the whole id of any other workflow', async () => {
+    expect(await repoLine('some-other-workflow', 'SomeOtherWorkflow')).toContain('Repo: some-other-workflow')
+  })
+})
+
+describe('Errors page: the link of a failed run', () => {
+  it('opens that run: two runs of one repo share the workflow id', async () => {
+    const id = 'investigate-single-repo-payments'
+    mockFetch.mockImplementation(async () => json({ data: { executions: ['run-2', 'run-1'].map((runId) => ({ ...failed(id, 'InvestigateSingleRepoWorkflow'), runId })) } }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ErrorsPage />
+      </QueryClientProvider>
+    )
+    const links = await screen.findAllByRole('link', { name: id })
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([`/workflows/${id}?run=run-2`, `/workflows/${id}?run=run-1`])
+  })
 })
 
 describe('Errors page: which runs it lists', () => {
