@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import DashboardPage from './page'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
 
@@ -12,7 +13,7 @@ function json(body: unknown, status = 200) {
 }
 
 describe('Dashboard: Recent Activity', () => {
-  it('labels the type and computes the duration the API does not send', async () => {
+  it('labels the type, computes the duration the API does not send, and opens that run', async () => {
     // A row as GET /workflows sends it (reposwarm-api/src/services/temporal.ts:146-161).
     mockFetch.mockImplementation(async (url: string) => {
       if (url.startsWith('/v1/workflows?')) {
@@ -35,5 +36,8 @@ describe('Dashboard: Recent Activity', () => {
     const line = within(cell.closest('tr') as HTMLElement)
     expect(line.getByText('Single Repo')).toBeInTheDocument()
     expect(line.getByText('5m 30s')).toBeInTheDocument()
+
+    fireEvent.click(cell)
+    expect(push).toHaveBeenCalledWith('/workflows/investigate-single-my-repo-1797500000?run=run-1')
   })
 })

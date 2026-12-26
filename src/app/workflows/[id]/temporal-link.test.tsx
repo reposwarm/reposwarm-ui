@@ -7,6 +7,7 @@ const WORKFLOW_ID = 'investigate-daily-1797500000000'
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: WORKFLOW_ID }),
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>

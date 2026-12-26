@@ -7,6 +7,7 @@ const params = { id: '' }
 vi.mock('next/navigation', () => ({
   useParams: () => params,
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>

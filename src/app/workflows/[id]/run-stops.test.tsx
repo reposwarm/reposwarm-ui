@@ -7,6 +7,7 @@ const WORKFLOW_ID = 'investigate-daily-1797500000000'
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: WORKFLOW_ID }),
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 
