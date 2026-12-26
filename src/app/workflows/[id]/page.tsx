@@ -150,6 +150,9 @@ function InvestigationProgress({ workflowId, runId, isRunning }: InvestigationPr
   )
 }
 
+/** A history this new needs no second request: it loaded with the run, or the progress panel asks for it every 5 seconds. */
+const FRESH_MS = 10_000
+
 export default function WorkflowDetailPage() {
   const params = useParams()
   const router = useRouter()
@@ -172,24 +175,30 @@ export default function WorkflowDetailPage() {
   })
   const namespace = health?.temporal?.namespace || 'default'
 
-  // The history is not polled once a run has stopped, and never for a daily run. So it is out of
-  // date when the run stops, and when the next daily run takes over (a new run id). Then load it
-  // again; if that fails, the next answer about the run brings another try.
+  // While a run is open, each new answer about it brings its history too; no answer (the API is down,
+  // the tab is hidden, the run has stopped), no request. The history is also out of date when the run
+  // stops, and when the next daily run takes over (a new run id). Then load it again; if that fails,
+  // the next answer about the run brings another try.
   const isOpen = !!workflow && isOpenRun(workflow.status)
   const runState = workflow && `${workflow.runId} ${isOpen ? 'open' : 'stopped'}`
   const lastRunState = useRef(runState)
   const outdatedHistory = useRef(-1) // when the history that is out of date was loaded (0: never)
+  const lastRunAnswer = useRef<number>(undefined) // when the last answer about the run came
   useEffect(() => {
     lastRunState.current ??= runState
     if (!runState || !historyAnswered) return
+    const isNewAnswer = lastRunAnswer.current !== undefined && lastRunAnswer.current !== runLoadedAt
+    lastRunAnswer.current = runLoadedAt
+    // Not fresh: older than the run's answer, or from before the computer's clock was set back.
+    const isFresh = Math.abs(runLoadedAt - historyLoadedAt) <= FRESH_MS
     if (lastRunState.current !== runState) {
       lastRunState.current = runState
       outdatedHistory.current = historyLoadedAt
       loadHistory()
-    } else if (outdatedHistory.current === historyLoadedAt) {
+    } else if (outdatedHistory.current === historyLoadedAt || (isOpen && isNewAnswer && !isFresh)) {
       loadHistory({ cancelRefetch: false }) // a slow answer may still be on its way
     }
-  }, [runState, runLoadedAt, historyAnswered, historyLoadedAt, loadHistory])
+  }, [runState, isOpen, runLoadedAt, historyAnswered, historyLoadedAt, loadHistory])
 
   const handleTerminate = async () => {
     try {
@@ -381,7 +390,7 @@ export default function WorkflowDetailPage() {
 
       {/* Activity Gantt — shows all activities with timeline bars */}
       {history?.events && history.events.length > 0 && (
-        <ActivityGantt events={history.events} isOpen={isOpen} closeTime={workflow.closeTime} />
+        <ActivityGantt events={history.events} isOpen={isOpen} now={Math.max(runLoadedAt, historyLoadedAt)} closeTime={workflow.closeTime} />
       )}
 
       {/* Input/Output */}
