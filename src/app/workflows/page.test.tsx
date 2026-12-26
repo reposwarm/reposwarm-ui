@@ -3,7 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import WorkflowsPage from './page'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
 
@@ -93,6 +94,12 @@ describe('Workflows page: a row', () => {
     expect(card(SINGLE).textContent).toContain('5m 30s')
     expect(card(OTHER).textContent).toContain('1h 0m')
     expect(card(DAILY).textContent).not.toMatch(/\d+m \d+s|\d+h \d+m/)
+  })
+
+  it('Details opens that very run', async () => {
+    await openList()
+    fireEvent.click(within(card(SINGLE)).getByText('Details'))
+    expect(push).toHaveBeenCalledWith(`/workflows/${SINGLE}?run=run-${SINGLE}`)
   })
 })
 

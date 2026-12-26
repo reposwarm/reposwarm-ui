@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useWorkflows } from '@/hooks/useWorkflows'
 import { useWikiSections } from '@/hooks/useWiki'
 import { StatusBadge } from '@/components/StatusBadge'
-import { formatDate, formatDuration, runDuration, workflowTypeLabel, WORKFLOW_TYPE_LABELS } from '@/lib/utils'
+import { formatDate, formatDuration, runDuration, runPath, workflowTypeLabel, WORKFLOW_TYPE_LABELS } from '@/lib/utils'
 import { WorkflowExecution } from '@/lib/types'
 import { repoNameFromId } from '@/lib/run-repo'
 import { Filter, BookOpen, ExternalLink } from 'lucide-react'
@@ -211,7 +211,7 @@ export default function WorkflowsPage() {
                       </Link>
                     )}
                     <button
-                      onClick={() => router.push(`/workflows/${wf.workflowId}`)}
+                      onClick={() => router.push(runPath(wf))}
                       className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />

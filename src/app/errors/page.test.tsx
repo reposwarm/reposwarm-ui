@@ -46,3 +46,17 @@ describe('Errors page: the repo line of a failed run', () => {
     expect(await repoLine('some-other-workflow', 'SomeOtherWorkflow')).toContain('Repo: some-other-workflow')
   })
 })
+
+describe('Errors page: the link of a failed run', () => {
+  it('opens that run: two runs of one repo share the workflow id', async () => {
+    const id = 'investigate-single-repo-payments'
+    mockFetch.mockImplementation(async () => json({ data: { executions: ['run-2', 'run-1'].map((runId) => ({ ...failed(id, 'InvestigateSingleRepoWorkflow'), runId })) } }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ErrorsPage />
+      </QueryClientProvider>
+    )
+    const links = await screen.findAllByRole('link', { name: id })
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([`/workflows/${id}?run=run-2`, `/workflows/${id}?run=run-1`])
+  })
+})
