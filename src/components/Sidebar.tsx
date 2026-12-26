@@ -15,7 +15,7 @@ import {
   Terminal,
   AlertTriangle
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, isErrorRun } from '@/lib/utils'
 import { useState, useEffect } from 'react'
 import { useWorkflows } from '@/hooks/useWorkflows'
 import { version } from '../../package.json'
@@ -36,7 +36,7 @@ export function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { data: workflowsData } = useWorkflows(100)
   const errorCount = workflowsData?.executions?.filter(
-    (e) => e.status === 'Failed' || e.status === 'Terminated'
+    (e) => isErrorRun(e.status)
   ).length ?? 0
   const runningCount = workflowsData?.executions?.filter(
     (e) => e.status === 'Running'

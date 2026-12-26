@@ -41,7 +41,7 @@ export default function DashboardPage() {
           w.status === 'Completed'
         ).length,
         failedToday: todayWorkflows.filter((w: WorkflowExecution) =>
-          w.status === 'Failed'
+          w.status === 'Failed' || w.status === 'Timed_out'
         ).length
       }
     }

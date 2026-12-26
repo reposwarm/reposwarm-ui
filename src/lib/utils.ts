@@ -32,6 +32,15 @@ export function formatEventType(type: string): string {
   return type.slice('EVENT_TYPE_'.length).split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')
 }
 
+/**
+ * Whether an event says that something failed or ran out of time. Not a workflow task that timed
+ * out: that happens when a worker restarts, and Temporal gives the task to the next one.
+ */
+export const isErrorEvent = (type: string) => /fail|(activity_?task|workflow_?execution)_?timed_?out/i.test(type)
+
+/** Whether a run ended with an error. Terminated counts: someone had to stop it. */
+export const isErrorRun = (status: string) => status === 'Failed' || status === 'Terminated' || status === 'Timed_out'
+
 /** Whether a run can still go on: a paused one can. */
 export const isOpenRun = (status: string) => status === 'Running' || status === 'Paused'
 

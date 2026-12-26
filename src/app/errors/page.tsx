@@ -5,6 +5,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { formatDate } from '@/lib/utils'
 import { AlertTriangle, Loader2, ChevronDown, ChevronUp } from 'lucide-react'
 import Link from 'next/link'
+import { isErrorRun } from '@/lib/utils'
 import { useState } from 'react'
 import { WorkflowExecution } from '@/lib/types'
 
@@ -50,6 +51,7 @@ function extractErrorMessage(workflow: WorkflowExecution): string {
       )
     }
   }
+  if (workflow.status === 'Timed_out') return 'The run reached its time limit'
   return 'No error details available'
 }
 
@@ -125,7 +127,7 @@ export default function ErrorsPage() {
   const { data, isLoading, isError } = useWorkflows(100, undefined, { enrichFailed: true })
 
   const failedWorkflows = (data?.executions ?? [])
-    .filter((wf) => wf.status === 'Failed' || wf.status === 'Terminated')
+    .filter((wf) => isErrorRun(wf.status))
     .sort((a, b) => {
       // Sort by closeTime desc (most recent first), fallback to startTime
       const aTime = a.closeTime || a.startTime
@@ -158,7 +160,7 @@ export default function ErrorsPage() {
           Errors
         </h1>
         <p className="text-muted-foreground mt-1">
-          Failed and terminated workflows with debugging info
+          Failed, timed-out and terminated workflows with debugging info
         </p>
       </div>
 
@@ -168,7 +170,7 @@ export default function ErrorsPage() {
           <div className="text-5xl mb-4">🎉</div>
           <h2 className="text-xl font-semibold mb-2">No errors — all systems go!</h2>
           <p className="text-muted-foreground">
-            There are no failed or terminated workflows.
+            There are no failed, timed-out or terminated workflows.
           </p>
         </div>
       ) : (
