@@ -222,6 +222,37 @@ describe('Workflow detail: a run goes on while its page is open', () => {
     expect(historyCalls).toBe(1)
   })
 
+  it('a history that cannot be loaded is asked for once per answer about the run', async () => {
+    historyFails = true
+    await openPage()
+    expect(historyCalls).toBe(1)
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBe(11)
+  })
+
+  it.each([MINUTE, 60 * MINUTE])('the clock of the computer is set back by %i ms: no storm of requests, and new events still show', async (back) => {
+    historyTakes = 20
+    await openPage()
+    await wait(20 * SECOND)
+    vi.setSystemTime(Date.now() - back)
+    await wait(2 * MINUTE)
+    expect(historyCalls).toBeLessThanOrEqual(6)
+    events = [...events, event('6', 'ACTIVITY_TASK_COMPLETED', minutesAgo(0), { scheduledEventId: '4' })]
+    await wait(31 * SECOND)
+    expect(lastEvent()).toMatch(/Activity Task Completed/)
+  })
+
+  it('the clock is set back while the run no longer answers: no storm of requests', async () => {
+    run = { ...run, type: 'InvestigateSingleRepoWorkflow' } // its progress panel asks every 5 seconds
+    historyTakes = 20
+    await openPage()
+    await wait(20 * SECOND)
+    runFails = true
+    vi.setSystemTime(Date.now() - MINUTE)
+    await wait(MINUTE)
+    expect(historyCalls).toBeLessThanOrEqual(18)
+  })
+
   it('while the API is down the history is not asked for; once it is back, new events show', async () => {
     await openPage()
     runFails = historyFails = true
