@@ -28,8 +28,9 @@ let api: { runs: ReturnType<typeof run>[]; readsRunId: boolean }
 function openPage(queryText: string) {
   query.text = queryText
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><WorkflowDetailPage /></QueryClientProvider>)
-  return client
+  const page = () => <QueryClientProvider client={client}><WorkflowDetailPage /></QueryClientProvider>
+  const { rerender } = render(page())
+  return Object.assign(client, { rerender: () => rerender(page()) })
 }
 
 const requests = () => mockFetch.mock.calls.map(([url]) => url as string).filter((url) => url.startsWith('/v1/workflows/'))
@@ -75,6 +76,23 @@ describe('Workflow detail: the page of one run', () => {
     expect(screen.getByText(/today$/)).toBeTruthy()
     clickTerminate()
     await waitFor(() => expect(terminated()).toEqual(['today']))
+  })
+
+  it.each([
+    ['the next run takes over a page without a run id', '', () => api.runs.unshift(run('tomorrow', 'Running'))],
+    ['Back leads to another run of the id', 'run=today', () => { api.runs.unshift(run('tomorrow', 'Running')); query.text = 'run=tomorrow' }],
+  ])('an open Terminate box never ends another run: %s', async (_case, link, change) => {
+    const client = openPage(link)
+    await screen.findByText('Running')
+    fireEvent.click(screen.getByText('Terminate'))
+    expect(screen.getByText('Terminate Workflow')).toBeTruthy()
+    change()
+    client.rerender()
+    await client.invalidateQueries()
+    await screen.findByText(/tomorrow$/)
+    expect(screen.queryByText('Terminate Workflow')).toBeNull()
+    clickTerminate()
+    await waitFor(() => expect(terminated()).toEqual(['tomorrow']))
   })
 
   it('an API that answers with another run: says so, shows nothing of it, offers no Terminate', async () => {
