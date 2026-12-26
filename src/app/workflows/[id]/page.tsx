@@ -178,15 +178,20 @@ export default function WorkflowDetailPage() {
   const runState = workflow && `${workflow.runId} ${isOpen ? 'open' : 'stopped'}`
   const lastRunState = useRef(runState)
   const outdatedHistory = useRef(-1) // when the history that is out of date was loaded (0: never)
+  const lastRunAnswer = useRef<number>(undefined) // when the answer came that last brought its history
   useEffect(() => {
     lastRunState.current ??= runState
     if (!runState || !historyAnswered) return
+    lastRunAnswer.current ??= runLoadedAt
+    // Not fresh: older than the run's answer, or from before the computer's clock was set back.
+    const isFresh = Math.abs(runLoadedAt - historyLoadedAt) <= FRESH_MS
     if (lastRunState.current !== runState) {
       lastRunState.current = runState
       outdatedHistory.current = historyLoadedAt
       loadHistory()
-    } else if (outdatedHistory.current === historyLoadedAt || (isOpen && runLoadedAt - historyLoadedAt > FRESH_MS)) {
+    } else if (outdatedHistory.current === historyLoadedAt || (isOpen && !isFresh && lastRunAnswer.current !== runLoadedAt)) {
       loadHistory({ cancelRefetch: false }) // a slow answer may still be on its way
+      lastRunAnswer.current = runLoadedAt
     }
   }, [runState, isOpen, runLoadedAt, historyAnswered, historyLoadedAt, loadHistory])
 
