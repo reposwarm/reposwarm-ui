@@ -215,6 +215,13 @@ describe('Workflow detail: a run goes on while its page is open', () => {
     expect(historyCalls).toBe(11)
   })
 
+  it('a single-repo run, whose progress panel asks every 5 seconds, gets no extra requests', async () => {
+    run = { ...run, type: 'InvestigateSingleRepoWorkflow' }
+    await openPage()
+    await wait(5 * MINUTE)
+    expect(historyCalls).toBeLessThanOrEqual(61)
+  })
+
   it('the history of a finished run is asked for once', async () => {
     stopRun('Completed')
     await openPage()
