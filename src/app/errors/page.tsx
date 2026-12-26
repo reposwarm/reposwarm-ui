@@ -2,7 +2,7 @@
 
 import { useWorkflows } from '@/hooks/useWorkflows'
 import { StatusBadge } from '@/components/StatusBadge'
-import { formatDate } from '@/lib/utils'
+import { formatDate, runPath } from '@/lib/utils'
 import { AlertTriangle, Loader2, ChevronDown, ChevronUp } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -70,7 +70,7 @@ function ErrorCard({ workflow }: { workflow: WorkflowExecution }) {
       <div className="flex items-start justify-between gap-4 mb-3">
         <div className="min-w-0 flex-1">
           <Link
-            href={`/workflows/${encodeURIComponent(workflow.workflowId)}`}
+            href={runPath(workflow)}
             className="font-mono text-sm font-medium text-primary hover:underline break-all"
           >
             {workflow.workflowId}
