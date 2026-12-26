@@ -43,3 +43,15 @@ export function isRunOfRepo(workflowId: string, repoName: string): boolean {
   const name = escapeRegExp(idSafe(repoName))
   return new RegExp(`^investigate-single-(${name}-\\d{9,}|repo-${name}(-[0-9a-f]{8})?)$`).test(workflowId)
 }
+
+/**
+ * The repo name in the id of a single-repo run (the three forms above); null for any other id.
+ * shortcut: the id is all there is to go by, so a repo of the daily run whose own name ends in
+ * -<8 hex digits> or -<9 or more digits> is misread; upgrade when the workflow list sends the run's repo name.
+ */
+export function repoNameFromId(workflowId: string): string | null {
+  const byApi = /^investigate-single-(.+)-\d{9,}$/.exec(workflowId)
+  const byWorker = /^investigate-single-repo-(.+?)(-[0-9a-f]{8})?$/.exec(workflowId)
+  const other = /^investigate-single-(.+)$/.exec(workflowId)
+  return (byApi ?? byWorker ?? other)?.[1] ?? null
+}
