@@ -7,7 +7,7 @@ import { StatsCard } from '@/components/StatsCard'
 import { StatusBadge } from '@/components/StatusBadge'
 import { DataTable } from '@/components/DataTable'
 import { InfrastructurePanel } from '@/components/InfrastructurePanel'
-import { formatDate, formatDuration, runDuration, workflowTypeLabel } from '@/lib/utils'
+import { formatDate, formatDuration, runDuration, runPath, workflowTypeLabel } from '@/lib/utils'
 import { useTriggerDaily } from '@/hooks/useTrigger'
 import { useRouter } from 'next/navigation'
 import { DashboardStats, SystemHealth, WorkflowExecution, Repository } from '@/lib/types'
@@ -201,7 +201,7 @@ export default function DashboardPage() {
         <DataTable
           columns={columns}
           data={recentWorkflows || []}
-          onRowClick={(row) => router.push(`/workflows/${row.workflowId}`)}
+          onRowClick={(row) => router.push(runPath(row))}
           emptyMessage="No recent workflow activity"
         />
       </div>
