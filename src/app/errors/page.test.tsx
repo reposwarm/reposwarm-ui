@@ -38,3 +38,28 @@ describe('Errors page: the repo line of a failed run', () => {
     expect(await repoLine('investigate-single-my-repo-1797500000', 'InvestigateSingleRepoWorkflow')).toContain('Repo: my-repo')
   })
 })
+
+describe('Errors page: which runs it lists', () => {
+  async function open(statuses: string[]) {
+    mockFetch.mockImplementation(async () => json({ data: { executions: statuses.map((status) => ({
+      ...failed(`run-${status}`, 'InvestigateSingleRepoWorkflow'), status, failure: undefined,
+    })) } }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ErrorsPage />
+      </QueryClientProvider>
+    )
+    await screen.findByText(/workflows with debugging info/)
+  }
+
+  it('failed, terminated and timed-out runs', async () => {
+    await open(['Running', 'Completed', 'Failed', 'Terminated', 'Timed_out', 'Canceled', 'Continued_as_new'])
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['run-Failed', 'run-Terminated', 'run-Timed_out'])
+  })
+
+  it('a timed-out run says that it ran out of time, and the page does not say all is well', async () => {
+    await open(['Completed', 'Timed_out'])
+    expect(screen.getByText('The run reached its time limit')).toBeTruthy()
+    expect(screen.queryByText(/No errors/)).toBeNull()
+  })
+})
