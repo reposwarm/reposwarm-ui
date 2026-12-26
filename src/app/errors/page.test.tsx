@@ -37,6 +37,14 @@ describe('Errors page: the repo line of a failed run', () => {
   it('names a single run by the repo in its id', async () => {
     expect(await repoLine('investigate-single-my-repo-1797500000', 'InvestigateSingleRepoWorkflow')).toContain('Repo: my-repo')
   })
+
+  it("names the daily run's child by its repo, without the id's own repo-", async () => {
+    expect(await repoLine('investigate-single-repo-payments', 'InvestigateSingleRepoWorkflow')).toMatch(/^Repo: payments ·/)
+  })
+
+  it('shows the whole id of any other workflow', async () => {
+    expect(await repoLine('some-other-workflow', 'SomeOtherWorkflow')).toContain('Repo: some-other-workflow')
+  })
 })
 
 describe('Errors page: the link of a failed run', () => {

@@ -73,6 +73,22 @@ describe('Workflows page: a row', () => {
     expect(card(OTHER).textContent).toContain('SomeOtherWorkflow')
   })
 
+  it.each([
+    [SINGLE, 'my-repo'],
+    ['investigate-single-repo-payments', 'payments'],
+    ['investigate-single-repo-payments-0a1b2c3d', 'payments'],
+  ])('View Wiki of a finished run opens the wiki of its repo: %s', async (id, repo) => {
+    mockFetch.mockImplementation(async (url: string) => url.startsWith('/v1/workflows?')
+      ? json({ data: { executions: [row(id, 'InvestigateSingleRepoWorkflow', '2026-12-17T10:05:30Z')] } })
+      : json({ error: 'No wiki found for this repo' }, 404))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WorkflowsPage />
+      </QueryClientProvider>
+    )
+    expect((await screen.findByRole('link', { name: 'View Wiki' })).getAttribute('href')).toBe(`/repos/${repo}/wiki`)
+  })
+
   it('shows how long a closed run took, and nothing for a running one', async () => {
     await openList()
     expect(card(SINGLE).textContent).toContain('5m 30s')
