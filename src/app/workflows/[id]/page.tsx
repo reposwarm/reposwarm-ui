@@ -11,7 +11,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { TimelineEvent } from '@/components/TimelineEvent'
 import { ActivityGantt } from '@/components/ActivityGantt'
 import { JsonViewer } from '@/components/JsonViewer'
-import { formatDate, formatDuration, isOpenRun, runDuration, workflowTypeLabel } from '@/lib/utils'
+import { formatDate, formatDuration, isErrorEvent, isOpenRun, runDuration, workflowTypeLabel } from '@/lib/utils'
 import { ArrowLeft, StopCircle, CheckCircle2, Circle, Loader2, ExternalLink, AlertTriangle, Filter, ChevronDown, ChevronUp } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TriggerModal } from '@/components/TriggerModal'
@@ -319,8 +319,8 @@ export default function WorkflowDetailPage() {
       </div>
 
       {/* Error Summary — shown when workflow has failure info */}
-      {(workflow.failure?.message || (history?.events ?? []).some(e => /fail/i.test(e.eventType))) && (() => {
-        const errorEvents = (history?.events ?? []).filter(e => /fail/i.test(e.eventType))
+      {(workflow.failure?.message || (history?.events ?? []).some(e => isErrorEvent(e.eventType))) && (() => {
+        const errorEvents = (history?.events ?? []).filter(e => isErrorEvent(e.eventType))
         const causeMsg = workflow.failure?.cause?.message
         const showCause = causeMsg && causeMsg !== workflow.failure?.message
         return (
@@ -354,7 +354,7 @@ export default function WorkflowDetailPage() {
             {errorEvents.length > 0 && (
               <div className="mb-3">
                 <p className="text-sm text-red-400">
-                  {errorEvents.length} failed event{errorEvents.length !== 1 ? 's' : ''} in history
+                  {errorEvents.length} failed or timed-out event{errorEvents.length !== 1 ? 's' : ''} in history
                 </p>
               </div>
             )}
@@ -414,7 +414,7 @@ export default function WorkflowDetailPage() {
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold">Event History</h2>
           {(() => {
-            const errorCount = (history?.events ?? []).filter(e => /fail/i.test(e.eventType)).length
+            const errorCount = (history?.events ?? []).filter(e => isErrorEvent(e.eventType)).length
             return errorCount > 0 ? (
               <button
                 onClick={() => setShowErrorsOnly(prev => !prev)}
@@ -440,7 +440,7 @@ export default function WorkflowDetailPage() {
         <div className="space-y-2">
           {/* The key is the place in the history: ids can repeat ([truncated]). */}
           {(history?.events ?? []).map((event, place) => ({ event, place }))
-            .filter(({ event }) => !showErrorsOnly || /fail/i.test(event.eventType))
+            .filter(({ event }) => !showErrorsOnly || isErrorEvent(event.eventType))
             .map(({ event, place }, index, arr) => (
             <TimelineEvent
               key={place}

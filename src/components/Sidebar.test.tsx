@@ -21,3 +21,17 @@ describe('Sidebar footer', () => {
     expect(screen.queryByText('v2.0.0')).toBeNull()
   })
 })
+
+describe('Sidebar menu', () => {
+  it('counts failed, terminated and timed-out runs as errors', async () => {
+    const statuses = ['Running', 'Completed', 'Failed', 'Terminated', 'Timed_out', 'Canceled']
+    mockFetch.mockImplementation(async () =>
+      new Response(JSON.stringify({ data: { executions: statuses.map((status) => ({ status })) } }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Sidebar />
+      </QueryClientProvider>
+    )
+    expect((await screen.findAllByText('Errors (3)')).length).toBeGreaterThan(0)
+  })
+})

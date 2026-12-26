@@ -1,5 +1,5 @@
 import { Circle, CheckCircle, XCircle, Clock, AlertCircle, ChevronDown, ChevronRight } from 'lucide-react'
-import { cn, formatEventTime, formatEventType } from '@/lib/utils'
+import { cn, formatEventTime, formatEventType, isErrorEvent } from '@/lib/utils'
 import { useState } from 'react'
 
 interface TimelineEventProps {
@@ -17,13 +17,13 @@ export function TimelineEvent({ event, isLast = false, defaultExpanded = false }
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [stackTraceExpanded, setStackTraceExpanded] = useState(false)
 
-  const isFailed = event.eventType.toLowerCase().includes('failed')
+  const isFailed = isErrorEvent(event.eventType)
 
   const getEventIcon = () => {
     const type = event.eventType.toLowerCase()
     if (type.includes('started')) return <Circle className="h-4 w-4 text-blue-500" />
     if (type.includes('completed')) return <CheckCircle className="h-4 w-4 text-green-500" />
-    if (type.includes('failed')) return <XCircle className="h-4 w-4 text-red-500" />
+    if (isFailed) return <XCircle className="h-4 w-4 text-red-500" />
     if (type.includes('timer')) return <Clock className="h-4 w-4 text-orange-500" />
     return <AlertCircle className="h-4 w-4 text-gray-500" />
   }

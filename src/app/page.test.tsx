@@ -41,3 +41,23 @@ describe('Dashboard: Recent Activity', () => {
     expect(push).toHaveBeenCalledWith('/workflows/investigate-single-my-repo-1797500000?run=run-1')
   })
 })
+
+describe('Dashboard: Failed Today', () => {
+  it('counts the runs that failed or timed out', async () => {
+    const startTime = new Date().toISOString()
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url === '/v1/repos') return json({ data: [] })
+      if (!url.startsWith('/v1/workflows?')) return json({ error: 'not found' }, 404)
+      return json({ data: { executions: ['Completed', 'Failed', 'Timed_out', 'Terminated'].map((status) => ({
+        workflowId: `run-${status}`, runId: status, type: 'InvestigateSingleRepoWorkflow', status, startTime,
+      })) } })
+    })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <DashboardPage />
+      </QueryClientProvider>
+    )
+    await screen.findByText('run-Failed')
+    expect((await screen.findByText('Failed Today')).parentElement!.textContent).toContain('2')
+  })
+})
