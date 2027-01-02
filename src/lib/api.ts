@@ -19,12 +19,19 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   return response
 }
 
+/** A refused request: the API's own text and its HTTP status. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
 // Helper that unwraps { data: T } responses from the API
 export async function apiFetchJson<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await apiFetch(path, options)
   if (!response.ok) {
     const err = await response.json().catch(() => ({ error: response.statusText }))
-    throw new Error(err.error || `API error ${response.status}`)
+    throw new ApiError(err.error || `API error ${response.status}`, response.status)
   }
   const json = await response.json()
   // API wraps in { data: ... }, unwrap if present

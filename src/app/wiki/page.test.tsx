@@ -16,3 +16,18 @@ it.each([
   render(<WikiBrowsePage />)
   expect((await screen.findByText(/^Updated/)).textContent).toBe(text)
 })
+
+it('Wiki list: a request that fails does not read as "no documentation"', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  mockFetch.mockImplementation(async () => new Response(JSON.stringify({ error: 'Service unavailable' }), { status: 503 }))
+  render(<WikiBrowsePage />)
+  expect(await screen.findByText('Could not load the documentation')).toBeTruthy()
+  expect(screen.queryByText('No documentation yet')).toBeNull()
+  expect(screen.queryByText(/0 repositories/)).toBeNull()
+})
+
+it('Wiki list: an empty answer still says that there is no documentation', async () => {
+  mockFetch.mockImplementation(async () => new Response(JSON.stringify({ data: { repos: [] } })))
+  render(<WikiBrowsePage />)
+  expect(await screen.findByText('No documentation yet')).toBeTruthy()
+})
