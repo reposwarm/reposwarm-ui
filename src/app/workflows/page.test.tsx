@@ -222,3 +222,31 @@ describe('Workflows page: the side bar and card border of a row', () => {
     expect(staleCard.querySelector('.w-1.h-12')!.className).toContain('bg-amber-500 animate-pulse')
   })
 })
+
+describe('Workflows page: a request that fails', () => {
+  it('says so, and not that there are no workflows', async () => {
+    mockFetch.mockImplementation(async () => json({ error: 'Unauthorized' }, 401))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WorkflowsPage />
+      </QueryClientProvider>
+    )
+    expect(await screen.findByText('Could not load the workflows')).toBeInTheDocument()
+    expect(screen.queryByText('No workflows found')).toBeNull()
+  })
+
+  it('on a later page leaves the way back to the first one', async () => {
+    mockFetch.mockImplementation(async (url: string) => url.includes('pageToken=')
+      ? json({ error: 'Service unavailable' }, 503)
+      : json({ data: { executions: [row('page-one-run', 'SomeOtherWorkflow')], nextPageToken: 'token-2' } }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WorkflowsPage />
+      </QueryClientProvider>
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Next page' }))
+    await screen.findByText('Could not load the workflows')
+    fireEvent.click(screen.getByRole('button', { name: 'First page' }))
+    expect(await screen.findByText('page-one-run')).toBeInTheDocument()
+  })
+})

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from 'react'
 import { useWikiIndex, useWikiSection } from '@/hooks/useWiki'
+import { ApiError } from '@/lib/api'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -71,8 +72,8 @@ export default function WikiPage({ params }: { params: Promise<{ name: string }>
   const [searchFilter, setSearchFilter] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  const { data: index, isLoading: indexLoading } = useWikiIndex(repoName)
-  const { data: content, isLoading: contentLoading } = useWikiSection(repoName, activeSection)
+  const { data: index, isPending: indexPending, error: indexError } = useWikiIndex(repoName)
+  const { data: content, isLoading: contentLoading, isLoadingError: contentFailed } = useWikiSection(repoName, activeSection)
   // The date is in the section list; a section answer holds only its text.
   const updatedAt = index?.sections.find(s => s.id === activeSection)?.createdAt
 
@@ -87,7 +88,7 @@ export default function WikiPage({ params }: { params: Promise<{ name: string }>
     searchFilter === '' || s.label.toLowerCase().includes(searchFilter.toLowerCase())
   )
 
-  if (indexLoading) {
+  if (indexPending) {
     return (
       <div className="flex items-center justify-center h-96">
         <div className="flex flex-col items-center gap-3">
@@ -99,6 +100,8 @@ export default function WikiPage({ params }: { params: Promise<{ name: string }>
   }
 
   if (!index?.hasDocs) {
+    // The API answers 404 for a repo with no docs. Any other error says nothing about its docs.
+    const noDocs = index || (indexError instanceof ApiError && indexError.status === 404)
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-3">
@@ -109,16 +112,22 @@ export default function WikiPage({ params }: { params: Promise<{ name: string }>
         </div>
         <div className="bg-card rounded-lg border border-border p-12 text-center">
           <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-lg font-semibold mb-2">No documentation yet</h2>
-          <p className="text-muted-foreground mb-4">
-            Run an investigation on this repository to generate architecture documentation.
-          </p>
-          <Link
-            href="/triggers"
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 inline-block"
-          >
-            Go to Triggers
-          </Link>
+          {noDocs ? (
+            <>
+              <h2 className="text-lg font-semibold mb-2">No documentation yet</h2>
+              <p className="text-muted-foreground mb-4">
+                Run an investigation on this repository to generate architecture documentation.
+              </p>
+              <Link
+                href="/triggers"
+                className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 inline-block"
+              >
+                Go to Triggers
+              </Link>
+            </>
+          ) : (
+            <p className="text-destructive">Could not load the documentation</p>
+          )}
         </div>
       </div>
     )
@@ -225,8 +234,8 @@ export default function WikiPage({ params }: { params: Promise<{ name: string }>
               </article>
             </div>
           ) : (
-            <div className="p-8 text-center text-muted-foreground">
-              Select a section from the sidebar
+            <div className={cn('p-8 text-center', contentFailed ? 'text-destructive' : 'text-muted-foreground')}>
+              {contentFailed ? 'Could not load this section' : 'Select a section from the sidebar'}
             </div>
           )}
         </div>

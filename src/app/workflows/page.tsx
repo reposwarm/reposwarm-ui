@@ -95,7 +95,7 @@ export default function WorkflowsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [typeFilter, setTypeFilter] = useState<string>('all')
 
-  const { data, isLoading } = useWorkflows(25, pageToken)
+  const { data, isPending } = useWorkflows(25, pageToken)
 
   const filteredWorkflows = (data?.executions || []).filter((w: WorkflowExecution) => {
     if (statusFilter !== 'all' && w.status.toLowerCase() !== statusFilter) return false
@@ -144,9 +144,13 @@ export default function WorkflowsPage() {
 
       {/* Workflows */}
       <div className="space-y-3">
-        {isLoading ? (
+        {isPending ? (
           <div className="bg-card rounded-lg border border-border p-12 text-center text-muted-foreground">
             Loading workflows...
+          </div>
+        ) : !data ? (
+          <div className="bg-card rounded-lg border border-border p-12 text-center text-destructive">
+            Could not load the workflows
           </div>
         ) : filteredWorkflows.length === 0 ? (
           <div className="bg-card rounded-lg border border-border p-12 text-center text-muted-foreground">

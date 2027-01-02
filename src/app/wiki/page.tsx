@@ -15,6 +15,7 @@ interface WikiRepoSummary {
 export default function WikiBrowsePage() {
   const [repos, setRepos] = useState<WikiRepoSummary[]>([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [search, setSearch] = useState('')
 
   useEffect(() => {
@@ -25,6 +26,7 @@ export default function WikiBrowsePage() {
         setRepos(data.repos || [])
       } catch (err) {
         console.error('Failed to fetch wiki repos:', err)
+        setFailed(true)
       } finally {
         setLoading(false)
       }
@@ -56,7 +58,7 @@ export default function WikiBrowsePage() {
             Wiki
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {repos.length} repositories documented
+            {!failed && `${repos.length} repositories documented`}
           </p>
         </div>
         <div className="relative">
@@ -71,7 +73,11 @@ export default function WikiBrowsePage() {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {failed ? (
+        <div className="bg-card rounded-lg border border-border p-12 text-center text-destructive">
+          Could not load the documentation
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="bg-card rounded-lg border border-border p-12 text-center">
           <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
           <h2 className="text-lg font-semibold mb-2">
