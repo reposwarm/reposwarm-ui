@@ -24,7 +24,7 @@ export default function RepositoriesPage() {
   // GitLab, Bitbucket, AzureDevOps, CodeCommit, else Git).
   const [newRepo, setNewRepo] = useState({ name: '', url: '' })
 
-  const { data: repos, isLoading } = useRepos()
+  const { data: repos, isPending } = useRepos()
   const addRepo = useAddRepo()
   const updateRepo = useUpdateRepo()
   const deleteRepo = useDeleteRepo()
@@ -88,7 +88,7 @@ export default function RepositoriesPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold pl-10 lg:pl-0">Repositories</h2>
             <span className="text-sm text-muted-foreground">
-              {repos?.length || 0} total · {repos?.filter(r => r.enabled).length || 0} enabled
+              {repos && `${repos.length} total · ${repos.filter(r => r.enabled).length} enabled`}
               {investigatingCount > 0 && (
                 <span className="ml-2 text-yellow-500">· {investigatingCount} investigating</span>
               )}
@@ -159,8 +159,10 @@ export default function RepositoriesPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-6">
-        {isLoading ? (
+        {isPending ? (
           <div className="col-span-full text-center py-12 text-muted-foreground">Loading repositories...</div>
+        ) : !repos ? (
+          <div className="col-span-full text-center py-12 text-destructive">Could not load the repositories</div>
         ) : filteredRepos.length === 0 ? (
           <div className="col-span-full text-center py-12 text-muted-foreground">
             {searchQuery ? 'No repositories match your search' : (
