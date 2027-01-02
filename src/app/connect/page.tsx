@@ -3,12 +3,34 @@
 import { useEffect, useState } from 'react'
 import { Terminal, Copy, Check, Monitor, Key, Globe, BookOpen, Trash2, Eye, EyeOff, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import toast from 'react-hot-toast'
+
+// For a button right after the element that shows the text. Over plain http on another host the
+// browser gives the page no clipboard: then select that element and copy the selection.
+function useCopy(text: string) {
+  const [copied, setCopied] = useState(false)
+  const copy = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    const shown = event.currentTarget.previousElementSibling!
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      getSelection()?.selectAllChildren(shown)
+      if (!document.execCommand('copy')) {
+        toast('The text is selected. Copy it with your keyboard.')
+        return
+      }
+    }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+  return { copied, copy }
+}
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
+  const { copied, copy } = useCopy(text)
   return (
     <button
-      onClick={() => { navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
+      onClick={copy}
       className="absolute top-2 right-2 p-1.5 rounded-md bg-background/80 hover:bg-background border border-border text-muted-foreground hover:text-foreground transition-colors"
       title="Copy to clipboard"
     >
@@ -42,7 +64,7 @@ function TokenManager() {
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
   const [newToken, setNewToken] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const { copied, copy } = useCopy(newToken ?? '')
   const [label, setLabel] = useState('CLI Token')
 
   const fetchTokens = async () => {
@@ -63,18 +85,16 @@ function TokenManager() {
   const generateToken = async () => {
     setGenerating(true)
     try {
-      const { apiFetch } = await import('@/lib/api')
-      const res = await apiFetch('/tokens', {
+      const { apiFetchJson } = await import('@/lib/api')
+      const data = await apiFetchJson<{ token: string }>('/tokens', {
         method: 'POST',
         body: JSON.stringify({ label })
       })
-      const json = await res.json()
-      const data = json.data || json
       setNewToken(data.token)
       setLabel('CLI Token')
       fetchTokens()
     } catch (err) {
-      console.error('Failed to generate token:', err)
+      toast.error(`Failed to generate token: ${(err as Error).message}`)
     } finally {
       setGenerating(false)
     }
@@ -82,11 +102,11 @@ function TokenManager() {
 
   const revokeToken = async (id: string) => {
     try {
-      const { apiFetch } = await import('@/lib/api')
-      await apiFetch(`/tokens/${id}`, { method: 'DELETE' })
+      const { apiFetchJson } = await import('@/lib/api')
+      await apiFetchJson(`/tokens/${id}`, { method: 'DELETE' })
       fetchTokens()
     } catch (err) {
-      console.error('Failed to revoke token:', err)
+      toast.error(`Failed to revoke token: ${(err as Error).message}`)
     }
   }
 
@@ -97,14 +117,14 @@ function TokenManager() {
         <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 space-y-2">
           <div className="flex items-center gap-2 text-sm font-medium text-green-400">
             <Check className="h-4 w-4" />
-            Token generated — copy it now, it won\u0027t be shown again
+            Token generated — copy it now, it won&apos;t be shown again
           </div>
           <div className="flex items-center gap-2">
             <code className="flex-1 text-sm font-mono bg-background border border-border rounded-md px-3 py-2 break-all select-all">
               {newToken}
             </code>
             <button
-              onClick={() => { navigator.clipboard.writeText(newToken); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
+              onClick={copy}
               className="shrink-0 px-3 py-2 bg-green-500/20 text-green-400 rounded-md hover:bg-green-500/30 transition-colors"
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -224,7 +244,7 @@ export default function ConnectPage() {
             <div className="flex-1">
               <div className="text-sm font-medium">API URL</div>
               <div className="text-xs text-muted-foreground mb-1">This server&apos;s API endpoint</div>
-              <div className="bg-background border border-border rounded-md px-3 py-2 text-sm font-mono flex items-center justify-between">
+              <div className="bg-background border border-border rounded-md pl-3 pr-12 py-3 text-sm font-mono relative break-all">
                 <span>{apiUrl}</span>
                 <CopyButton text={apiUrl} />
               </div>

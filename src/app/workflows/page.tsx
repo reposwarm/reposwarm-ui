@@ -95,13 +95,16 @@ export default function WorkflowsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [typeFilter, setTypeFilter] = useState<string>('all')
 
-  const { data, isLoading } = useWorkflows(25, pageToken)
+  const { data, isPending } = useWorkflows(25, pageToken)
 
   const filteredWorkflows = (data?.executions || []).filter((w: WorkflowExecution) => {
     if (statusFilter !== 'all' && w.status.toLowerCase() !== statusFilter) return false
     if (typeFilter !== 'all' && w.type !== typeFilter) return false
     return true
   })
+  // The filters see only the runs of the page shown, so with more pages the texts say so.
+  const hasOtherPages = Boolean(pageToken || data?.nextPageToken)
+  const isFiltered = statusFilter !== 'all' || typeFilter !== 'all'
 
   return (
     <div className="space-y-6">
@@ -124,6 +127,7 @@ export default function WorkflowsPage() {
               <option value="completed">Completed</option>
               <option value="failed">Failed</option>
               <option value="terminated">Terminated</option>
+              <option value="timed_out">Timed out</option>
             </select>
           </div>
           <div>
@@ -140,17 +144,24 @@ export default function WorkflowsPage() {
             </select>
           </div>
         </div>
+        {isFiltered && hasOtherPages && (
+          <p className="text-sm text-muted-foreground mt-3">Covers only the runs on this page.</p>
+        )}
       </div>
 
       {/* Workflows */}
       <div className="space-y-3">
-        {isLoading ? (
+        {isPending ? (
           <div className="bg-card rounded-lg border border-border p-12 text-center text-muted-foreground">
             Loading workflows...
           </div>
+        ) : !data ? (
+          <div className="bg-card rounded-lg border border-border p-12 text-center text-destructive">
+            Could not load the workflows
+          </div>
         ) : filteredWorkflows.length === 0 ? (
           <div className="bg-card rounded-lg border border-border p-12 text-center text-muted-foreground">
-            No workflows found
+            {hasOtherPages ? 'No workflows found on this page' : 'No workflows found'}
           </div>
         ) : (
           filteredWorkflows.map((wf: WorkflowExecution) => {
@@ -225,7 +236,7 @@ export default function WorkflowsPage() {
         )}
 
         {/* Each page replaces the list, so the buttons say so. */}
-        {(pageToken || data?.nextPageToken) && (
+        {hasOtherPages && (
           <div className="flex justify-center gap-3 pt-2">
             {pageToken && (
               <button

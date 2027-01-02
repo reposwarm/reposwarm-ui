@@ -9,7 +9,7 @@ RepoSwarm UI is a Next.js dashboard for managing and monitoring the AI-powered m
 - **Repositories**: Configure and manage tracked repositories
 - **Triggers**: Manually trigger investigations on single or multiple repositories
 - **Wiki**: Browse the architecture docs written for each repository
-- **Errors**: Failed, timed-out and terminated workflows with their error details
+- **Errors**: Failed, timed-out and terminated workflows among the newest 100 runs, with their error details
 - **Connect CLI**: Install the CLI and create API tokens for it
 - **Settings**: View the system settings (read only)
 

@@ -52,3 +52,37 @@ describe('Wiki page: Last updated', () => {
     expect(screen.queryByText(/Last updated/)).toBeNull()
   })
 })
+
+describe('Wiki page: a request that fails', () => {
+  async function open(answer: (url: string) => Response) {
+    mockFetch.mockImplementation(async (url: string) => answer(url))
+    await act(async () => {
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <Suspense fallback={null}>
+            <WikiPage params={Promise.resolve({ name: 'my-repo' })} />
+          </Suspense>
+        </QueryClientProvider>
+      )
+    })
+  }
+
+  it.each([401, 500, 503])('does not read as "no documentation": %s', async (status) => {
+    await open(() => json({ error: 'no' }, status))
+    expect(await screen.findByText('Could not load the documentation')).toBeInTheDocument()
+    expect(screen.queryByText('No documentation yet')).toBeNull()
+  })
+
+  // The API answers 404 for a repo with no docs (reposwarm-api/src/routes/wiki.ts:36).
+  it('a repo with no docs still says so', async () => {
+    await open(() => json({ error: 'No wiki found for this repo' }, 404))
+    expect(await screen.findByText('No documentation yet')).toBeInTheDocument()
+  })
+
+  it('a section that cannot be loaded says so', async () => {
+    await open((url) => url === '/v1/wiki/my-repo'
+      ? json({ data: { repo: 'my-repo', hasDocs: true, sections: [{ id: 'hl_overview', label: 'Overview', createdAt: '' }] } })
+      : json({ error: 'Service unavailable' }, 503))
+    expect(await screen.findByText('Could not load this section')).toBeInTheDocument()
+  })
+})

@@ -61,3 +61,43 @@ describe('Dashboard: Failed Today', () => {
     expect((await screen.findByText('Failed Today')).parentElement!.textContent).toContain('2')
   })
 })
+
+describe('Dashboard: a request that fails', () => {
+  it('says so, in place of zeros and "no activity"', async () => {
+    mockFetch.mockImplementation(async () => json({ error: 'Service unavailable' }, 503))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <DashboardPage />
+      </QueryClientProvider>
+    )
+    for (const title of ['Total Repositories', 'Active Runs', 'Completed Today', 'Failed Today']) {
+      const card = screen.getByText(title).parentElement!
+      expect(await within(card).findByText('Could not load')).toBeInTheDocument()
+      expect(card.textContent).not.toContain('0')
+    }
+    expect(screen.getByText('Could not load the recent runs')).toBeInTheDocument()
+    expect(screen.queryByText('No recent workflow activity')).toBeNull()
+  })
+
+  it('shows no zeros while the first answer is still open', () => {
+    mockFetch.mockImplementation(() => new Promise(() => {}))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DashboardPage />
+      </QueryClientProvider>
+    )
+    expect(screen.getByText('Total Repositories').parentElement!.textContent).not.toContain('0')
+    expect(screen.queryByText('No recent workflow activity')).toBeNull()
+  })
+
+  it('still shows zeros when there is nothing', async () => {
+    mockFetch.mockImplementation(async (url: string) => json({ data: url === '/v1/repos' ? [] : { executions: [] } }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <DashboardPage />
+      </QueryClientProvider>
+    )
+    expect(await within(screen.getByText('Total Repositories').parentElement!).findByText('0')).toBeInTheDocument()
+    expect(await screen.findByText('No recent workflow activity')).toBeInTheDocument()
+  })
+})

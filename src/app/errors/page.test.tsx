@@ -85,3 +85,37 @@ describe('Errors page: which runs it lists', () => {
     expect(screen.queryByText(/No errors/)).toBeNull()
   })
 })
+
+describe('Errors page: when there are more runs than the newest 100', () => {
+  // GET /workflows sends nextPageToken while there are more runs.
+  async function open(status: string, nextPageToken?: string) {
+    mockFetch.mockImplementation(async () => json({ data: {
+      executions: Array.from({ length: 100 }, (_, i) => ({ ...failed(`run-${i}`, 'InvestigateSingleRepoWorkflow'), status: i === 0 ? status : 'Completed' })),
+      nextPageToken,
+    } }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ErrorsPage />
+      </QueryClientProvider>
+    )
+    await screen.findByText(/workflows with debugging info/)
+  }
+
+  it('the list says which runs it covers', async () => {
+    await open('Failed', 'token-2')
+    expect(screen.getByText('Covers only the newest 100 runs.')).toBeInTheDocument()
+  })
+
+  it('an empty list does not say that all is well', async () => {
+    await open('Completed', 'token-2')
+    expect(screen.getByText('No errors in the newest 100 runs')).toBeInTheDocument()
+    expect(screen.queryByText(/all systems go/)).toBeNull()
+    expect(screen.queryByText(/There are no failed/)).toBeNull()
+  })
+
+  it('says none of this when it has seen every run', async () => {
+    await open('Completed')
+    expect(screen.getByText('No errors — all systems go!')).toBeInTheDocument()
+    expect(screen.queryByText(/newest 100 runs/)).toBeNull()
+  })
+})

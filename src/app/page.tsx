@@ -17,11 +17,11 @@ export default function DashboardPage() {
   const router = useRouter()
   const triggerDaily = useTriggerDaily()
 
-  const { data: stats } = useQuery<DashboardStats>({
+  const { data: stats, isLoadingError: statsFailed } = useQuery<DashboardStats>({
     queryKey: ['dashboard-stats'],
     queryFn: async () => {
       const [workflows, repos] = await Promise.all([
-        apiFetchJson<{ executions: WorkflowExecution[] }>('/workflows?pageSize=100'),
+        apiFetchJson<{ executions: WorkflowExecution[]; nextPageToken?: string }>('/workflows?pageSize=100'),
         apiFetchJson<Repository[]>('/repos')
       ])
 
@@ -37,6 +37,7 @@ export default function DashboardPage() {
         activeRuns: workflows.executions?.filter((w: WorkflowExecution) =>
           w.status === 'Running'
         ).length || 0,
+        newestRuns: workflows.nextPageToken ? workflows.executions?.length : undefined,
         completedToday: todayWorkflows.filter((w: WorkflowExecution) =>
           w.status === 'Completed'
         ).length,
@@ -52,7 +53,7 @@ export default function DashboardPage() {
     queryFn: () => apiFetchJson<SystemHealth>('/health')
   })
 
-  const { data: recentWorkflows } = useQuery({
+  const { data: recentWorkflows, isLoadingError: recentFailed } = useQuery({
     queryKey: ['recent-workflows'],
     queryFn: async () => {
       const data = await apiFetchJson<{ executions: WorkflowExecution[] }>('/workflows?pageSize=10')
@@ -106,35 +107,39 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatsCard
           title="Total Repositories"
-          value={stats?.totalRepos || 0}
+          value={stats?.totalRepos ?? '—'}
           icon={GitBranch}
-          description="Tracked repositories"
+          description={statsFailed ? 'Could not load' : 'Tracked repositories'}
         />
         <StatsCard
           title="Active Runs"
-          value={stats?.activeRuns || 0}
+          value={stats?.activeRuns ?? '—'}
           icon={Activity}
           iconColor="text-yellow-500"
           iconBg="bg-yellow-500/10"
-          description="Currently running"
+          description={statsFailed ? 'Could not load' : 'Currently running'}
         />
         <StatsCard
           title="Completed Today"
-          value={stats?.completedToday || 0}
+          value={stats?.completedToday ?? '—'}
           icon={CheckCircle}
           iconColor="text-green-500"
           iconBg="bg-green-500/10"
-          description="Successfully finished"
+          description={statsFailed ? 'Could not load' : 'Successfully finished'}
         />
         <StatsCard
           title="Failed Today"
-          value={stats?.failedToday || 0}
+          value={stats?.failedToday ?? '—'}
           icon={XCircle}
           iconColor="text-red-500"
           iconBg="bg-red-500/10"
-          description="Encountered errors"
+          description={statsFailed ? 'Could not load' : 'Encountered errors'}
         />
       </div>
+
+      {stats?.newestRuns !== undefined && (
+        <p className="text-sm text-muted-foreground">The run counts cover only the newest {stats.newestRuns} runs.</p>
+      )}
 
       {/* Quick Actions */}
       <div className="bg-card rounded-lg border border-border p-6">
@@ -202,7 +207,9 @@ export default function DashboardPage() {
           columns={columns}
           data={recentWorkflows || []}
           onRowClick={(row) => router.push(runPath(row))}
-          emptyMessage="No recent workflow activity"
+          emptyMessage={
+            recentWorkflows ? 'No recent workflow activity' : recentFailed ? 'Could not load the recent runs' : 'Loading...'
+          }
         />
       </div>
     </div>
