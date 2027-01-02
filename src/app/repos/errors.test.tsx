@@ -75,3 +75,31 @@ describe('Repositories page: a repo name is one encoded path segment', () => {
     await waitFor(() => expect(written('DELETE')).toBe(`/v1/repos/${segment}`))
   })
 })
+
+describe('Repositories page: the list cannot be loaded', () => {
+  it('says so, and not that there are no repositories', async () => {
+    mockFetch.mockImplementation(async () => json({ error: 'Service unavailable' }, 503))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RepositoriesPage />
+      </QueryClientProvider>
+    )
+    expect(await screen.findByText('Could not load the repositories')).toBeInTheDocument()
+    expect(screen.queryByText('No repositories configured')).toBeNull()
+    expect(screen.queryByText(/0 total/)).toBeNull()
+  })
+
+  it('keeps the list it has when a later request fails', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(['repos'], [{ name: 'my-repo', url: 'https://git.corp/r', enabled: true }], { updatedAt: 1 })
+    mockFetch.mockImplementation(async () => json({ error: 'Service unavailable' }, 503))
+    render(
+      <QueryClientProvider client={client}>
+        <RepositoriesPage />
+      </QueryClientProvider>
+    )
+    await waitFor(() => expect(client.getQueryState(['repos'])!.status).toBe('error'))
+    expect(screen.getByRole('heading', { name: 'my-repo' })).toBeInTheDocument()
+    expect(screen.queryByText('Could not load the repositories')).toBeNull()
+  })
+})
