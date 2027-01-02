@@ -82,7 +82,7 @@ export interface DashboardStats {
   activeRuns: number
   completedToday: number
   failedToday: number
-  // Set when there are older runs that are not counted: how many were.
+  // Set when there may be older runs that are not counted: how many were.
   newestRuns?: number
 }
 

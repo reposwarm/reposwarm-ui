@@ -37,7 +37,7 @@ export default function DashboardPage() {
         activeRuns: workflows.executions?.filter((w: WorkflowExecution) =>
           w.status === 'Running'
         ).length || 0,
-        newestRuns: workflows.nextPageToken ? workflows.executions.length : undefined,
+        newestRuns: workflows.nextPageToken ? workflows.executions?.length : undefined,
         completedToday: todayWorkflows.filter((w: WorkflowExecution) =>
           w.status === 'Completed'
         ).length,

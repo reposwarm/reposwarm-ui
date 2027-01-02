@@ -113,8 +113,8 @@ export default function ErrorsPage() {
   // Fetch up to 100 workflows with failure enrichment for failed ones
   const { data, isLoading, isError } = useWorkflows(100, undefined, { enrichFailed: true })
 
-  // A next page means there are older runs that this page has not looked at.
-  const newest = data?.nextPageToken && `the newest ${data.executions.length} runs`
+  // A next page means there may be older runs that this page has not looked at.
+  const newest = data?.nextPageToken && `the newest ${data.executions?.length ?? 0} runs`
 
   const failedWorkflows = (data?.executions ?? [])
     .filter((wf) => isErrorRun(wf.status))

@@ -42,9 +42,9 @@ export function Sidebar() {
     (e) => e.status === 'Running'
   ).length ?? 0
 
-  // A next page means there are older runs that are not counted: "3+", and the tooltip says why.
+  // A next page means there may be older runs that are not counted: "3+", and the tooltip says why.
   const more = workflowsData?.nextPageToken ? '+' : ''
-  const coverage = more && `Covers only the newest ${workflowsData?.executions.length} runs.`
+  const coverage = more && `Covers only the newest ${workflowsData?.executions?.length ?? 0} runs.`
   const counts: Record<string, number> = { Errors: errorCount, Workflows: runningCount }
 
   // Close sidebar on route change
@@ -79,12 +79,12 @@ export function Sidebar() {
         {navigation.map((item) => {
           const isActive = pathname === item.href ||
             (item.href !== '/' && pathname.startsWith(item.href))
-          const count = counts[item.name] ?? 0
+          const count = counts[item.name]
           return (
             <Link
               key={item.name}
               href={item.href}
-              title={(count > 0 && coverage) || undefined}
+              title={(item.name in counts && coverage) || undefined}
               className={cn(
                 'flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors',
                 isActive
