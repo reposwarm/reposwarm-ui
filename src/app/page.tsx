@@ -21,7 +21,7 @@ export default function DashboardPage() {
     queryKey: ['dashboard-stats'],
     queryFn: async () => {
       const [workflows, repos] = await Promise.all([
-        apiFetchJson<{ executions: WorkflowExecution[] }>('/workflows?pageSize=100'),
+        apiFetchJson<{ executions: WorkflowExecution[]; nextPageToken?: string }>('/workflows?pageSize=100'),
         apiFetchJson<Repository[]>('/repos')
       ])
 
@@ -37,6 +37,7 @@ export default function DashboardPage() {
         activeRuns: workflows.executions?.filter((w: WorkflowExecution) =>
           w.status === 'Running'
         ).length || 0,
+        newestRuns: workflows.nextPageToken ? workflows.executions.length : undefined,
         completedToday: todayWorkflows.filter((w: WorkflowExecution) =>
           w.status === 'Completed'
         ).length,
@@ -135,6 +136,10 @@ export default function DashboardPage() {
           description="Encountered errors"
         />
       </div>
+
+      {stats?.newestRuns !== undefined && (
+        <p className="text-sm text-muted-foreground">The run counts cover only the newest {stats.newestRuns} runs.</p>
+      )}
 
       {/* Quick Actions */}
       <div className="bg-card rounded-lg border border-border p-6">

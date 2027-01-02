@@ -113,6 +113,9 @@ export default function ErrorsPage() {
   // Fetch up to 100 workflows with failure enrichment for failed ones
   const { data, isLoading, isError } = useWorkflows(100, undefined, { enrichFailed: true })
 
+  // A next page means there are older runs that this page has not looked at.
+  const newest = data?.nextPageToken && `the newest ${data.executions.length} runs`
+
   const failedWorkflows = (data?.executions ?? [])
     .filter((wf) => isErrorRun(wf.status))
     .sort((a, b) => {
@@ -149,16 +152,23 @@ export default function ErrorsPage() {
         <p className="text-muted-foreground mt-1">
           Failed, timed-out and terminated workflows with debugging info
         </p>
+        {newest && <p className="text-sm text-muted-foreground mt-1">Covers only {newest}.</p>}
       </div>
 
       {/* Empty state */}
       {failedWorkflows.length === 0 ? (
         <div className="bg-card rounded-lg border border-border p-16 flex flex-col items-center justify-center text-center">
-          <div className="text-5xl mb-4">🎉</div>
-          <h2 className="text-xl font-semibold mb-2">No errors — all systems go!</h2>
-          <p className="text-muted-foreground">
-            There are no failed, timed-out or terminated workflows.
-          </p>
+          {newest ? (
+            <h2 className="text-xl font-semibold">No errors in {newest}</h2>
+          ) : (
+            <>
+              <div className="text-5xl mb-4">🎉</div>
+              <h2 className="text-xl font-semibold mb-2">No errors — all systems go!</h2>
+              <p className="text-muted-foreground">
+                There are no failed, timed-out or terminated workflows.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
