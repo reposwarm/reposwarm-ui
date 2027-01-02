@@ -8,7 +8,6 @@ Build a Next.js + React + TypeScript dashboard for RepoSwarm — the AI-powered 
 - **Language:** TypeScript (strict mode)
 - **Styling:** Tailwind CSS
 - **State:** React Query (TanStack Query) for server state
-- **Charts:** Recharts (for run metrics/timelines)
 - **Icons:** Lucide React
 
 ## Architecture
